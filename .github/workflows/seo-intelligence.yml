@@ -1,0 +1,55 @@
+name: WalkLife SEO Intelligence
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  authentication-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Authenticate to Google
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: walklife-seo-intelligence
+          workload_identity_provider: projects/803637973112/locations/global/workloadIdentityPools/walklife-github-pool/providers/github-actions
+          service_account: walklife-seo-bot@walklife-seo-intelligence.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_lifetime: 300s
+          access_token_scopes: https://www.googleapis.com/auth/webmasters.readonly
+          create_credentials_file: false
+          export_environment_variables: false
+
+      - name: Test Search Console access
+        env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import json
+          import urllib.request
+
+          request = urllib.request.Request(
+              "https://www.googleapis.com/webmasters/v3/sites",
+              headers={
+                  "Authorization": "Bearer " + os.environ["ACCESS_TOKEN"]
+              }
+          )
+
+          with urllib.request.urlopen(request, timeout=30) as response:
+              data = json.load(response)
+
+          assert any(
+              site.get("siteUrl") == "https://walklife-tools.pages.dev/"
+              for site in data.get("siteEntry", [])
+          ), "Expected Search Console property not found"
+
+          print("PASS: Google authentication successful")
+          print("PASS: WalkLife Search Console property accessible")
+          PY
