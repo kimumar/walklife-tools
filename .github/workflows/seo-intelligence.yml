@@ -19,11 +19,12 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - name: Extract SEO engine
+      - name: Extract SEO engine V2.0.1
         run: |
-          unzip -o WalkLife-GitHub-Phone-v2.0-candidate.zip seo-engine.py
+          unzip -o WalkLife-GitHub-Phone-v2.0.1.zip seo-engine.py
+          python3 -m py_compile seo-engine.py
 
       - uses: google-github-actions/auth@v3
         id: auth
@@ -43,4 +44,3 @@ jobs:
           SEO_INGEST_URL: ${{ vars.SEO_INGEST_URL }}
           SEO_INGEST_SECRET: ${{ secrets.SEO_INGEST_SECRET }}
         run: python3 seo-engine.py
-        
