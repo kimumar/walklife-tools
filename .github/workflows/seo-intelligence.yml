@@ -1,5 +1,4 @@
-
-name: WalkLife SEO Intelligence
+name: WorkLife SEO Intelligence
 
 on:
   workflow_dispatch:
@@ -18,39 +17,16 @@ jobs:
   collect:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@v5
 
-      - name: Extract SEO engine
+      - name: Extract and test candidate
         run: |
-          unzip -o WalkLife-GitHub-Phone-v2.0.1.zip seo-engine.py
-          python3 -m py_compile seo-engine.py
-
-      - name: Verify HTTP response compatibility
-        run: |
-          python3 - <<'PY'
-          import io
-          import json
-          from email.message import Message
-          from urllib.response import addinfourl
-
-          headers = Message()
-          headers["Content-Type"] = "application/json"
-
-          with addinfourl(
-              io.BytesIO(b'{"ok":true}'),
-              headers,
-              "https://example.com/ingest",
-              200
-          ) as response:
-              assert response.status == 200
-              assert response.getcode() == 200
-              assert json.load(response)["ok"] is True
-
-          print("HTTP response compatibility PASSED")
-          PY
+          unzip -o WorkLife-V2.1-migration-candidate.zip seo-engine.py seo_audit.py seo_growth.py test_growth.py
+          python3 -m py_compile seo-engine.py seo_audit.py seo_growth.py
+          python3 -m unittest test_growth
 
       - uses: google-github-actions/auth@v3
         id: auth
@@ -64,235 +40,9 @@ jobs:
           create_credentials_file: false
           export_environment_variables: false
 
-      - name: Collect and store SEO intelligence V2.0.3
+      - name: Collect and store report
         env:
           ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
           SEO_INGEST_URL: ${{ vars.SEO_INGEST_URL }}
           SEO_INGEST_SECRET: ${{ secrets.SEO_INGEST_SECRET }}
-        run: |
-          python3 - <<'PY'
-          import os
-          import io
-          import json
-          import time
-          import runpy
-          import urllib.request
-          import urllib.error
-          import urllib.parse
-          import http.client
-          from urllib.response import addinfourl
-
-          expected_url = (
-              "https://walklife-seo-private."
-              "oladeleumaradisa19.workers.dev/ingest"
-          )
-
-          url = os.environ.get("SEO_INGEST_URL", "").strip()
-          secret = os.environ.get("SEO_INGEST_SECRET", "").strip()
-          token = os.environ.get("ACCESS_TOKEN", "").strip()
-
-          if not token:
-              raise SystemExit("Missing Google access token")
-
-          if not secret:
-              raise SystemExit("Missing SEO ingestion secret")
-
-          if url != expected_url:
-              raise SystemExit("Incorrect SEO ingestion URL")
-
-          os.environ["SEO_INGEST_URL"] = url
-          os.environ["SEO_INGEST_SECRET"] = secret
-          os.environ["ACCESS_TOKEN"] = token
-
-          print("Ingestion configuration validated.")
-
-          class NoRedirect(urllib.request.HTTPRedirectHandler):
-              def redirect_request(
-                  self, req, fp, code, msg, headers, newurl
-              ):
-                  return None
-
-          opener = urllib.request.build_opener(NoRedirect())
-
-          retry_codes = {
-              408, 429, 500, 502, 503, 504
-          }
-
-          def request_with_retry(req):
-              for attempt in range(3):
-                  try:
-                      with opener.open(req, timeout=45) as response:
-                          status = response.status
-                          headers = response.headers
-                          final_url = response.geturl()
-                          body = response.read()
-
-                          return status, headers, final_url, body
-
-                  except urllib.error.HTTPError as error:
-                      code = error.code
-
-                      print("HTTP status:", code)
-                      print(
-                          "CF-Ray:",
-                          error.headers.get("CF-Ray", "absent")
-                      )
-
-                      try:
-                          details = json.loads(error.read(4096))
-                          message = (
-                              details.get("error")
-                              if isinstance(details, dict)
-                              else None
-                          )
-
-                          if message in (
-                              "Unauthorized",
-                              "Invalid JSON",
-                              "Invalid report",
-                              "Too large",
-                              "Not found"
-                          ):
-                              print("API error:", message)
-
-                      except (ValueError, TypeError):
-                          pass
-
-                      finally:
-                          error.close()
-
-                      if code not in retry_codes or attempt == 2:
-                          raise
-
-                  except (
-                      urllib.error.URLError,
-                      TimeoutError,
-                      ConnectionError,
-                      http.client.HTTPException
-                  ):
-                      print("Temporary network failure.")
-
-                      if attempt == 2:
-                          raise
-
-                  delay = 2 ** (attempt + 1)
-                  print("Retrying in", delay, "seconds.")
-                  time.sleep(delay)
-
-              raise RuntimeError("Request retries exhausted")
-
-          base = "https://www.googleapis.com/webmasters/v3/sites"
-
-          google_request = urllib.request.Request(
-              base,
-              headers={
-                  "Authorization": "Bearer " + token,
-                  "User-Agent": "WalkLife-SEO/2.0.3",
-                  "Accept": "application/json"
-              }
-          )
-
-          status, _, _, body = request_with_retry(google_request)
-
-          if status != 200:
-              raise SystemExit("Google property validation failed")
-
-          properties = json.loads(body)
-
-          entries = properties.get("siteEntry", [])
-
-          if not any(
-              entry.get("siteUrl") == "sc-domain:walklife-tools.online"
-              for entry in entries
-          ):
-              raise SystemExit("Search Console property unavailable")
-
-          print("Search Console property access confirmed.")
-
-          original_open = urllib.request.urlopen
-          accepted = False
-
-          def checked_open(req, *args, **kwargs):
-              global accepted
-
-              if not isinstance(req, urllib.request.Request):
-                  return original_open(req, *args, **kwargs)
-
-              if req.full_url != expected_url:
-                  return original_open(req, *args, **kwargs)
-
-              if req.get_method() != "POST":
-                  raise RuntimeError("Expected POST ingestion")
-
-              req.add_header(
-                  "Authorization",
-                  "Bearer " + secret
-              )
-
-              req.add_header(
-                  "User-Agent",
-                  "WalkLife-SEO-Intelligence/2.0.2"
-              )
-
-              req.add_header(
-                  "Content-Type",
-                  "application/json"
-              )
-
-              req.add_header(
-                  "Accept",
-                  "application/json"
-              )
-
-              status, headers, final_url, body = request_with_retry(req)
-
-              if status != 200:
-                  raise RuntimeError(
-                      "Unexpected ingestion HTTP status: " + str(status)
-                  )
-
-              try:
-                  result = json.loads(body)
-              except (ValueError, TypeError):
-                  raise RuntimeError("Invalid Worker JSON response") from None
-
-              if not isinstance(result, dict):
-                  raise RuntimeError("Invalid Worker response")
-
-              if result.get("ok") is not True:
-                  raise RuntimeError("Worker did not acknowledge report")
-
-              response = addinfourl(
-                  io.BytesIO(body),
-                  headers,
-                  final_url,
-                  status
-              )
-
-              accepted = True
-
-              print("Private Worker accepted SEO report.")
-
-              return response
-
-          urllib.request.urlopen = checked_open
-
-          try:
-              runpy.run_path(
-                  "seo-engine.py",
-                  run_name="__main__"
-              )
-          finally:
-              urllib.request.urlopen = original_open
-
-          if not accepted:
-              raise SystemExit("Report storage was not acknowledged")
-
-          print("========================================")
-          print("WALKLIFE SEO INTELLIGENCE V2.0.3 PASSED")
-          print("Search Console access: PASSED")
-          print("SEO data collection: PASSED")
-          print("Private report ingestion: PASSED")
-          print("Worker acknowledgement: PASSED")
-          print("========================================")
-          PY
+        run: python3 seo-engine.py
