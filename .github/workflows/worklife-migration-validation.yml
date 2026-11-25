@@ -1,0 +1,36 @@
+name: WorkLife migration validation
+
+on:
+  push:
+    branches: [seo-v2.1-development]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Extract and validate
+        run: |
+          mkdir migration-check
+          unzip -q WorkLife-V2.1-migration-candidate.zip -d migration-check
+          cd migration-check
+          python -m py_compile seo-engine.py seo_audit.py seo_growth.py
+          python -m unittest test_growth
+          node --check seo-worker.mjs
+          node walklife-build.mjs
