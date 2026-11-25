@@ -16,12 +16,12 @@ jobs:
   collect:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v5
 
-      - name: Extract SEO engine V2.0.1
+      - name: Extract SEO engine
         run: |
           unzip -o WalkLife-GitHub-Phone-v2.0.1.zip seo-engine.py
           python3 -m py_compile seo-engine.py
@@ -38,68 +38,174 @@ jobs:
           create_credentials_file: false
           export_environment_variables: false
 
-      - name: Diagnose Google Search Console
-        env:
-          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
-        run: |
-          python3 - <<'PY'
-          import os
-          import json
-          import urllib.request
-          import urllib.error
-          import urllib.parse
-          from datetime import date, timedelta
-
-          token = os.environ["ACCESS_TOKEN"]
-          base = "https://www.googleapis.com/webmasters/v3/sites"
-          property_name = "sc-domain:walklife-tools.online"
-
-          def request(url, payload=None):
-              headers = {
-                  "Authorization": "Bearer " + token,
-                  "Content-Type": "application/json"
-              }
-              data = json.dumps(payload).encode() if payload is not None else None
-              req = urllib.request.Request(url, data=data, headers=headers)
-              try:
-                  with urllib.request.urlopen(req, timeout=30) as response:
-                      return json.load(response)
-              except urllib.error.HTTPError as error:
-                  print("HTTP STATUS:", error.code)
-                  print("GOOGLE ERROR:", error.read().decode(errors="replace").replace(token, "[REDACTED]"))
-                  return None
-
-          print("Checking accessible Search Console properties...")
-          properties = request(base)
-
-          if properties is None:
-              raise SystemExit("Unable to list Search Console properties.")
-
-          entries = properties.get("siteEntry", [])
-          for entry in entries:
-              print(entry.get("siteUrl"), entry.get("permissionLevel"))
-
-          if not any(e.get("siteUrl") == property_name for e in entries):
-              print("WARNING: Expected domain property is not listed.")
-
-          print("Checking Search Analytics authorization...")
-          endpoint = base + "/" + urllib.parse.quote(property_name, safe="") + "/searchAnalytics/query"
-
-          result = request(endpoint, {
-              "startDate": str(date.today() - timedelta(days=10)),
-              "endDate": str(date.today() - timedelta(days=3)),
-              "rowLimit": 1
-          })
-
-          if result is None:
-              raise SystemExit("Search Analytics authorization failed.")
-
-          print("Google Search Console authorization PASSED.")
-          PY
-
-      - name: Collect and store privately
+      - name: Collect and store SEO intelligence
         env:
           ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
           SEO_INGEST_URL: ${{ vars.SEO_INGEST_URL }}
           SEO_INGEST_SECRET: ${{ secrets.SEO_INGEST_SECRET }}
-        run: python3 seo-engine.py
+        run: |
+          python3 - <<'PY'
+          import os
+          import io
+          import json
+          import time
+          import runpy
+          import urllib.request
+          import urllib.error
+          import urllib.parse
+
+          url = os.environ["SEO_INGEST_URL"].strip()
+          secret = os.environ["SEO_INGEST_SECRET"].strip()
+          token = os.environ["ACCESS_TOKEN"]
+
+          os.environ["SEO_INGEST_URL"] = url
+          os.environ["SEO_INGEST_SECRET"] = secret
+
+          if not secret:
+              raise SystemExit("Missing SEO_INGEST_SECRET")
+
+          parsed = urllib.parse.urlsplit(url)
+
+          if (
+              parsed.scheme != "https"
+              or parsed.hostname != "walklife-seo-private.oladeleumaradisa19.workers.dev"
+              or parsed.path != "/ingest"
+              or parsed.query
+              or parsed.fragment
+          ):
+              raise SystemExit("Incorrect SEO ingestion URL")
+
+          print("Ingestion configuration validated.")
+
+          base = "https://www.googleapis.com/webmasters/v3/sites"
+
+          request = urllib.request.Request(
+              base,
+              headers={
+                  "Authorization": "Bearer " + token,
+                  "User-Agent": "WalkLife-SEO/2.0.2"
+              }
+          )
+
+          with urllib.request.urlopen(request, timeout=30) as response:
+              properties = json.load(response)
+
+          entries = properties.get("siteEntry", [])
+
+          if not any(
+              entry.get("siteUrl") == "sc-domain:walklife-tools.online"
+              for entry in entries
+          ):
+              raise SystemExit("Search Console property unavailable")
+
+          print("Search Console property access confirmed.")
+
+          original_open = urllib.request.urlopen
+          accepted = False
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+
+          opener = urllib.request.build_opener(NoRedirect())
+
+          def checked_open(req, *args, **kwargs):
+              global accepted
+
+              if not isinstance(req, urllib.request.Request):
+                  return original_open(req, *args, **kwargs)
+
+              if req.full_url != url:
+                  return original_open(req, *args, **kwargs)
+
+              if req.get_method() != "POST":
+                  raise RuntimeError("Expected POST ingestion")
+
+              req.add_header(
+                  "Authorization",
+                  "Bearer " + secret
+              )
+
+              req.add_header(
+                  "User-Agent",
+                  "WalkLife-SEO-Intelligence/2.0.2"
+              )
+
+              req.add_header(
+                  "Content-Type",
+                  "application/json"
+              )
+
+              req.add_header(
+                  "Accept",
+                  "application/json"
+              )
+
+              for attempt in range(3):
+                  try:
+                      with opener.open(req, timeout=45) as response:
+                          body = response.read()
+                          result = json.loads(body)
+
+                          if not isinstance(result, dict):
+                              raise RuntimeError("Invalid Worker response")
+
+                          if result.get("ok") is not True:
+                              raise RuntimeError("Worker did not acknowledge report")
+
+                          accepted = True
+
+                          print("Private Worker accepted SEO report.")
+
+                          return io.BytesIO(body)
+
+                  except urllib.error.HTTPError as error:
+                      print("Worker HTTP status:", error.code)
+                      print("CF-Ray:", error.headers.get("CF-Ray", "absent"))
+                      print("Content-Type:", error.headers.get("Content-Type", "unknown"))
+
+                      body = error.read(4096)
+
+                      try:
+                          message = json.loads(body).get("error")
+                      except (ValueError, AttributeError):
+                          message = None
+
+                      if message in (
+                          "Unauthorized",
+                          "Invalid JSON",
+                          "Invalid report",
+                          "Too large",
+                          "Not found"
+                      ):
+                          print("Worker error:", message)
+
+                      if error.code == 403:
+                          print("Request forbidden. Check Cloudflare filtering and endpoint authorization.")
+
+                      if error.code == 401:
+                          print("Worker rejected Bearer authentication.")
+
+                      if error.code not in (
+                          429, 500, 502, 503, 504
+                      ) or attempt == 2:
+                          raise
+
+                  except urllib.error.URLError:
+                      if attempt == 2:
+                          raise
+
+                  time.sleep(2 ** attempt)
+
+          urllib.request.urlopen = checked_open
+
+          runpy.run_path(
+              "seo-engine.py",
+              run_name="__main__"
+          )
+
+          if not accepted:
+              raise SystemExit("Report storage was not acknowledged")
+
+          print("SEO INTELLIGENCE COLLECTION PASSED")
+          PY
