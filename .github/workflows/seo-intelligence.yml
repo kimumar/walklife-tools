@@ -38,6 +38,65 @@ jobs:
           create_credentials_file: false
           export_environment_variables: false
 
+      - name: Diagnose Google Search Console
+        env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import json
+          import urllib.request
+          import urllib.error
+          import urllib.parse
+          from datetime import date, timedelta
+
+          token = os.environ["ACCESS_TOKEN"]
+          base = "https://www.googleapis.com/webmasters/v3/sites"
+          property_name = "sc-domain:walklife-tools.online"
+
+          def request(url, payload=None):
+              headers = {
+                  "Authorization": "Bearer " + token,
+                  "Content-Type": "application/json"
+              }
+              data = json.dumps(payload).encode() if payload is not None else None
+              req = urllib.request.Request(url, data=data, headers=headers)
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as response:
+                      return json.load(response)
+              except urllib.error.HTTPError as error:
+                  print("HTTP STATUS:", error.code)
+                  print("GOOGLE ERROR:", error.read().decode(errors="replace").replace(token, "[REDACTED]"))
+                  return None
+
+          print("Checking accessible Search Console properties...")
+          properties = request(base)
+
+          if properties is None:
+              raise SystemExit("Unable to list Search Console properties.")
+
+          entries = properties.get("siteEntry", [])
+          for entry in entries:
+              print(entry.get("siteUrl"), entry.get("permissionLevel"))
+
+          if not any(e.get("siteUrl") == property_name for e in entries):
+              print("WARNING: Expected domain property is not listed.")
+
+          print("Checking Search Analytics authorization...")
+          endpoint = base + "/" + urllib.parse.quote(property_name, safe="") + "/searchAnalytics/query"
+
+          result = request(endpoint, {
+              "startDate": str(date.today() - timedelta(days=10)),
+              "endDate": str(date.today() - timedelta(days=3)),
+              "rowLimit": 1
+          })
+
+          if result is None:
+              raise SystemExit("Search Analytics authorization failed.")
+
+          print("Google Search Console authorization PASSED.")
+          PY
+
       - name: Collect and store privately
         env:
           ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
