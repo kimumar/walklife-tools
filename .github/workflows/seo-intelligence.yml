@@ -35,6 +35,8 @@ jobs:
         shell: bash
         run: |
           test -f WorkLife-V2.2-Full-Release.zip || exit 1
+          unzip -tq WorkLife-V2.2-Full-Release.zip
+          unzip -tq WorkLife-Final-Automation.zip
           mkdir -p .v22-package
           unzip -oq WorkLife-V2.2-Full-Release.zip -d .v22-package
           for f in seo-engine.py seo_audit.py seo_growth.py growth_v22.py integration_adapters.py adsense_report.py seo_optimizer.py; do
@@ -260,3 +262,63 @@ jobs:
           git revert --no-edit "$CANDIDATE"
           git push origin HEAD:main
           python3 .calculator-upgrade/worklife-autonomous.py verify-recovery --commit "$(git rev-parse HEAD)"
+
+  continuity-watchdog:
+    needs: [collect-and-analyze, maintain]
+    if: always() && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.schedule == '23 6 * * *' || github.event.schedule == '47 7 * * 1')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions: {}
+    steps:
+      - name: Signal daily watchdog
+        if: always() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '23 6 * * *')
+        env:
+          PING_URL: ${{ secrets.HEALTHCHECKS_DAILY_URL }}
+          COLLECTION_RESULT: ${{ needs.collect-and-analyze.result }}
+          MAINTENANCE_RESULT: ${{ needs.maintain.result }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$PING_URL" =~ ^https://hc-ping\.com/[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)?/?$ ]]; then
+            echo '::error::Missing or invalid daily Healthchecks ping URL.'
+            exit 1
+          fi
+          target="${PING_URL%/}"
+          if [[ "$COLLECTION_RESULT" != success  ]]; then
+            target="$target/fail"
+          fi
+          if ! code=$(curl --silent --output /dev/null --write-out '%{http_code}' --proto '=https' --max-time 8 --retry 2 --retry-delay 1 --retry-max-time 25 "$target"); then
+            echo '::error::Unable to reach daily watchdog.'
+            exit 1
+          fi
+          if [[ "$code" != 2?? ]]; then
+            echo "::error::Daily watchdog rejected signal (HTTP $code)."
+            exit 1
+          fi
+          echo 'Daily watchdog signal delivered.'
+      - name: Signal weekly watchdog
+        if: always() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '47 7 * * 1')
+        env:
+          PING_URL: ${{ secrets.HEALTHCHECKS_WEEKLY_URL }}
+          COLLECTION_RESULT: ${{ needs.collect-and-analyze.result }}
+          MAINTENANCE_RESULT: ${{ needs.maintain.result }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$PING_URL" =~ ^https://hc-ping\.com/[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)?/?$ ]]; then
+            echo '::error::Missing or invalid weekly Healthchecks ping URL.'
+            exit 1
+          fi
+          target="${PING_URL%/}"
+          if [[ "$COLLECTION_RESULT" != success || "$MAINTENANCE_RESULT" != success ]]; then
+            target="$target/fail"
+          fi
+          if ! code=$(curl --silent --output /dev/null --write-out '%{http_code}' --proto '=https' --max-time 8 --retry 2 --retry-delay 1 --retry-max-time 25 "$target"); then
+            echo '::error::Unable to reach weekly watchdog.'
+            exit 1
+          fi
+          if [[ "$code" != 2?? ]]; then
+            echo "::error::Weekly watchdog rejected signal (HTTP $code)."
+            exit 1
+          fi
+          echo 'Weekly watchdog signal delivered.'
