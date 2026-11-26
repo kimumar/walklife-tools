@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "links": [
+    [
+      "/tools/mortgage/",
+      "/tools/mortgage-equity/"
+    ],
+    [
+      "/tools/mortgage/",
+      "/tools/mortgage-pmi-estimate/"
+    ],
+    [
+      "/tools/hourly-pay/",
+      "/tools/back-pay/"
+    ],
+    [
+      "/tools/hourly-pay/",
+      "/tools/double-time-pay/"
+    ],
+    [
+      "/tools/hourly-monthly-pay/",
+      "/tools/holiday-pay/"
+    ],
+    [
+      "/tools/hourly-monthly-pay/",
+      "/tools/multiple-jobs-pay/"
+    ],
+    [
+      "/tools/night-shift-pay/",
+      "/tools/shift-allowance/"
+    ],
+    [
+      "/tools/reverse-net-pay/",
+      "/tools/annual-net-income/"
+    ]
+  ]
+}
