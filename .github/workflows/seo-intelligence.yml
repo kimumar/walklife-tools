@@ -1,4 +1,4 @@
-name: WorkLife SEO Intelligence V2.2 Activation
+name: WorkLife Calculator Growth and Maintenance
 
 on:
   workflow_dispatch:
@@ -7,12 +7,18 @@ on:
         description: Submit initial verified sitemap once (optional)
         type: boolean
         default: false
+      enable_updates:
+        description: Enable validated weekly publishing after AdSense review
+        type: boolean
+        default: false
   schedule:
     - cron: '23 6 * * *' # 07:23 WAT
+    - cron: '47 7 * * 1' # 08:47 WAT Monday
 
 permissions:
   contents: read
   id-token: write
+  actions: read
 
 concurrency:
   group: worklife-seo-intelligence
@@ -20,9 +26,12 @@ concurrency:
 
 jobs:
   collect-and-analyze:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.schedule == '23 6 * * *' || github.event.schedule == '47 7 * * 1')
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      candidates: ${{ steps.candidates.outputs.selection }}
+      budget_review: ${{ steps.candidates.outputs.budget_review }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -44,9 +53,9 @@ jobs:
 
       - name: Extract activation overlay and validate
         run: |
-          unzip -oq WorkLife-V2.2-Activation.zip -d .activation
-          for f in activation.py seo-engine.py seo_audit.py integration_adapters.py growth_v22.py test_activation.py; do cp ".activation/$f" .; done
-          python3 -m unittest test_growth test_v22 test_full_v22 test_seo_engine test_activation
+          unzip -oq WorkLife-Final-Automation.zip
+          for f in activation.py seo-engine.py seo_audit.py integration_adapters.py growth_v22.py test_activation.py ops_extra.py test_ops_extra.py; do cp ".activation/$f" .; done
+          python3 -m unittest test_growth test_v22 test_full_v22 test_seo_engine test_activation test_ops_extra
 
       - uses: actions/cache/restore@v4
         with:
@@ -93,7 +102,7 @@ jobs:
           ADSENSE_REFRESH_TOKEN: ${{ secrets.ADSENSE_REFRESH_TOKEN }}
           ADSENSE_ACCOUNT_ID: ${{ secrets.ADSENSE_ACCOUNT_ID }}
           ADSENSE_SPAM_METRICS_AVAILABLE: ${{ vars.ADSENSE_SPAM_METRICS_AVAILABLE }}
-          ADSENSE_PUBLISHER_ID: ${{ vars.ADSENSE_PUBLISHER_ID }}
+          ADSENSE_PUBLISHER_ID: ${{ vars.ADSENSE_PUBLISHER_ID || 'ca-pub-6226676061801350' }}
           ADSENSE_CERTIFIED_CMP: ${{ vars.ADSENSE_CERTIFIED_CMP }}
           ADSENSE_CMP_PROVIDER: ${{ vars.ADSENSE_CMP_PROVIDER }}
           ADSENSE_APPROVED: ${{ vars.ADSENSE_APPROVED }}
@@ -103,6 +112,7 @@ jobs:
           ADSENSE_SLOT_TOP: ${{ vars.ADSENSE_SLOT_TOP }}
           ADSENSE_SLOT_BELOW_RESULT: ${{ vars.ADSENSE_SLOT_BELOW_RESULT }}
           ADSENSE_SLOT_CONTENT: ${{ vars.ADSENSE_SLOT_CONTENT }}
+          WORKLIFE_ACTIONS_TOKEN: ${{ github.token }}
           WORKLIFE_ACTIVATION: '1'
           CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -112,8 +122,104 @@ jobs:
           python3 seo-engine.py
           python3 seo_optimizer.py seo-report.json --out growth-artifacts
 
+      - name: Export allowlisted public candidate IDs only
+        id: candidates
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          sys.path.insert(0,'.calculator-upgrade')
+          from growth import CAT
+          report=json.load(open('seo-report.json'))
+          evidence=report.get('calculatorGrowth',{})
+          selection={k:[x for x in evidence.get(k,[]) if x in CAT['templates' if k=='templates' else 'metadata']] for k in ('templates','metadata','revertMetadata')}
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              f.write('selection='+json.dumps(selection,separators=(',',':'))+'\n')
+              f.write('budget_review='+str(bool(report.get('external',{}).get('repositoryRuntime',{}).get('data',{}).get('reviewThresholdReached'))).lower()+'\n')
+          PY
+
       - uses: actions/cache/save@v4
         if: success() && hashFiles('.indexnow-state/state.json') != ''
         with:
           path: .indexnow-state
           key: worklife-indexnow-v1-${{ github.run_id }}
+
+  maintain:
+    needs: collect-and-analyze
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.schedule == '47 7 * * 1')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Determine maintenance mode
+        id: mode
+        env:
+          ENABLE: ${{ (github.event_name == 'workflow_dispatch' && inputs.enable_updates) || (github.event_name == 'schedule' && vars.WORKLIFE_AUTO_PUBLISH == 'true') }}
+          BUDGET_REVIEW: ${{ needs.collect-and-analyze.outputs.budget_review }}
+        run: |
+          if [ "$ENABLE" = true ] && [ "$BUDGET_REVIEW" != true ]; then
+            echo 'publish=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'publish=false' >> "$GITHUB_OUTPUT"
+            echo 'Audit-only: automatic publishing has not been enabled.'
+          fi
+      - name: Build and validate bounded improvements
+        env:
+          WORKLIFE_SKIP_VENDOR: '1'
+          CANDIDATES: ${{ needs.collect-and-analyze.outputs.candidates }}
+        run: |
+          set -euo pipefail
+          unzip -oq WorkLife-V2.2-Full-Release.zip
+          unzip -oq WorkLife-Final-Automation.zip
+          printf '%s\n' "$CANDIDATES" > /tmp/worklife-candidates.json
+          python3 .calculator-upgrade/growth.py plan /tmp/worklife-candidates.json
+          node .calculator-upgrade/prepare.mjs
+          python3 -m unittest discover -s .calculator-upgrade -p "test_*.py"
+          node walklife-build.mjs
+          python3 .calculator-upgrade/worklife-autonomous.py plan
+          if [ ! -f worklife-auto-links.json ]; then printf '%s\n' '{"schema":1,"links":[]}' > worklife-auto-links.json; fi
+          python3 .calculator-upgrade/worklife-autonomous.py apply
+          python3 .calculator-upgrade/growth.py apply
+          printf '%s\n' 'google.com, pub-6226676061801350, DIRECT, f08c47fec0942fa0' > dist/ads.txt
+          node .calculator-upgrade/check-release.mjs
+          node verify.mjs
+          LOCAL_STATIC_ONLY=1 node seo-audit.mjs
+      - name: Commit validated public manifest only
+        id: publish
+        if: steps.mode.outputs.publish == 'true'
+        run: |
+          set -euo pipefail
+          git add -- worklife-auto-links.json
+          if [ -f worklife-growth-manifest.json ]; then git add -- worklife-growth-manifest.json; fi
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Maintain validated WorkLife calculator and SEO manifests'
+          git push origin HEAD:main
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Verify live publication and health
+        id: live
+        if: steps.publish.outputs.commit != ''
+        env:
+          CANDIDATE: ${{ steps.publish.outputs.commit }}
+        run: python3 .calculator-upgrade/worklife-autonomous.py verify-live --commit "$CANDIDATE"
+      - name: Revert only this maintenance commit if deployment cannot be verified
+        if: failure() && steps.live.outcome == 'failure' && steps.publish.outputs.commit != ''
+        env:
+          CANDIDATE: ${{ steps.publish.outputs.commit }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          if [ "$(git rev-parse origin/main)" != "$CANDIDATE" ]; then
+            echo 'Repository changed since publish; no automatic revert. Review required.'
+            exit 1
+          fi
+          git reset --hard HEAD # local ephemeral runner only; never force-push
+          git revert --no-edit "$CANDIDATE"
+          git push origin HEAD:main
+          echo 'Maintenance commit reverted in Git; checking live recovery.'
+          python3 .calculator-upgrade/worklife-autonomous.py verify-recovery --commit "$(git rev-parse HEAD)"
