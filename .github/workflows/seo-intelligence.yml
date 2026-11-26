@@ -1,14 +1,18 @@
-name: WorkLife SEO Intelligence V2.2
+name: WorkLife SEO Intelligence V2.2 Activation
 
 on:
   workflow_dispatch:
+    inputs:
+      initial_indexnow:
+        description: Submit initial verified sitemap once (optional)
+        type: boolean
+        default: false
   schedule:
-    - cron: '23 6 * * *'
+    - cron: '23 6 * * *' # 07:23 WAT
 
 permissions:
   contents: read
   id-token: write
-  issues: write
 
 concurrency:
   group: worklife-seo-intelligence
@@ -18,20 +22,39 @@ jobs:
   collect-and-analyze:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@v4
 
-      - name: Extract V2.2
+      - name: Extract V2.2 source package
+        shell: bash
         run: |
+          test -f WorkLife-V2.2-Full-Release.zip || { echo 'Upload WorkLife-V2.2-Full-Release.zip to repository root first.'; exit 1; }
           mkdir -p .v22-package
           unzip -oq WorkLife-V2.2-Full-Release.zip -d .v22-package
-          for f in seo-engine.py seo_audit.py seo_growth.py growth_v22.py integration_adapters.py adsense_report.py seo_optimizer.py content-review-dates.json ads-config.json; do
+          for f in seo-engine.py seo_audit.py seo_growth.py growth_v22.py integration_adapters.py adsense_report.py seo_optimizer.py; do
+            test -s ".v22-package/$f" || { echo "Missing package file: $f"; exit 1; }
             cp ".v22-package/$f" .
           done
+          for f in test_growth.py test_v22.py test_full_v22.py test_seo_engine.py; do cp ".v22-package/$f" .; done
+          for f in content-review-dates.json ads-config.json; do
+            if [ ! -f "$f" ]; then cp ".v22-package/$f" .; fi
+          done
 
-      - name: Authenticate to Google
+      - name: Extract activation overlay and validate
+        run: |
+          unzip -oq WorkLife-V2.2-Activation.zip -d .activation
+          for f in activation.py seo-engine.py seo_audit.py integration_adapters.py growth_v22.py test_activation.py; do cp ".activation/$f" .; done
+          python3 -m unittest test_growth test_v22 test_full_v22 test_seo_engine test_activation
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: .indexnow-state
+          key: worklife-indexnow-v1-${{ github.run_id }}
+          restore-keys: worklife-indexnow-v1-
+
+      - name: Authenticate to Google Search Console
         id: google-auth
         uses: google-github-actions/auth@v3
         with:
@@ -44,7 +67,7 @@ jobs:
           create_credentials_file: false
           export_environment_variables: false
 
-      - name: Collect and analyze growth data
+      - name: Collect Search Console, technical, market and optional provider data
         env:
           ACCESS_TOKEN: ${{ steps.google-auth.outputs.access_token }}
           SEO_INGEST_URL: ${{ vars.SEO_INGEST_URL }}
@@ -80,33 +103,17 @@ jobs:
           ADSENSE_SLOT_TOP: ${{ vars.ADSENSE_SLOT_TOP }}
           ADSENSE_SLOT_BELOW_RESULT: ${{ vars.ADSENSE_SLOT_BELOW_RESULT }}
           ADSENSE_SLOT_CONTENT: ${{ vars.ADSENSE_SLOT_CONTENT }}
+          WORKLIFE_ACTIVATION: '1'
+          CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          COMPETITOR_SITEMAPS: ${{ vars.COMPETITOR_SITEMAPS }}
+          INDEXNOW_INITIAL: ${{ inputs.initial_indexnow || 'false' }}
         run: |
           python3 seo-engine.py
           python3 seo_optimizer.py seo-report.json --out growth-artifacts
 
-      - name: Upload intelligence reports
-        uses: actions/upload-artifact@v4
+      - uses: actions/cache/save@v4
+        if: success() && hashFiles('.indexnow-state/state.json') != ''
         with:
-          name: worklife-seo-v22-${{ github.run_number }}
-          path: |
-            seo-report.json
-            growth-artifacts/
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: SEO growth review
-        if: vars.ENABLE_SEO_REVIEW_ISSUES == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          open_issue=$(gh issue list --state open --search 'WorkLife SEO Growth Review in:title' --json number --jq '.[0].number // empty')
-          if [ -z "$open_issue" ]; then
-            gh issue create --title "WorkLife SEO Growth Review — $GITHUB_RUN_NUMBER" --body-file growth-artifacts/seo-growth-review.md
-          fi
-
-      - name: Failure alert
-        if: failure() && vars.ENABLE_SEO_FAILURE_ISSUES == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh issue create --title "WorkLife SEO automation failed — $GITHUB_RUN_NUMBER" --body "Inspect the workflow: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" || true
+          path: .indexnow-state
+          key: worklife-indexnow-v1-${{ github.run_id }}
