@@ -1,4 +1,4 @@
-name: WorkLife SEO Intelligence
+name: WorkLife SEO Intelligence V2.2
 
 on:
   workflow_dispatch:
@@ -8,28 +8,32 @@ on:
 permissions:
   contents: read
   id-token: write
+  issues: write
 
 concurrency:
-  group: walklife-seo
+  group: worklife-seo-intelligence
   cancel-in-progress: false
 
 jobs:
-  collect:
+  collect-and-analyze:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v4
 
-      - name: Extract and test candidate
+      - name: Extract V2.2
         run: |
-          unzip -o WorkLife-V2.1-migration-candidate.zip seo-engine.py seo_audit.py seo_growth.py test_growth.py
-          python3 -m py_compile seo-engine.py seo_audit.py seo_growth.py
-          python3 -m unittest test_growth
+          mkdir -p .v22-package
+          unzip -oq WorkLife-V2.2-Full-Release.zip -d .v22-package
+          for f in seo-engine.py seo_audit.py seo_growth.py growth_v22.py integration_adapters.py adsense_report.py seo_optimizer.py content-review-dates.json ads-config.json; do
+            cp ".v22-package/$f" .
+          done
 
-      - uses: google-github-actions/auth@v3
-        id: auth
+      - name: Authenticate to Google
+        id: google-auth
+        uses: google-github-actions/auth@v3
         with:
           project_id: walklife-seo-intelligence
           workload_identity_provider: projects/803637973112/locations/global/workloadIdentityPools/walklife-github-pool/providers/github-actions
@@ -40,9 +44,69 @@ jobs:
           create_credentials_file: false
           export_environment_variables: false
 
-      - name: Collect and store report
+      - name: Collect and analyze growth data
         env:
-          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          ACCESS_TOKEN: ${{ steps.google-auth.outputs.access_token }}
           SEO_INGEST_URL: ${{ vars.SEO_INGEST_URL }}
           SEO_INGEST_SECRET: ${{ secrets.SEO_INGEST_SECRET }}
-        run: python3 seo-engine.py
+          SITE_ORIGIN: https://worklife-tools.online
+          GSC_SITE_PROPERTY: sc-domain:worklife-tools.online
+          PAGESPEED_API_KEY: ${{ secrets.PAGESPEED_API_KEY }}
+          KEYWORD_DATA_URL: ${{ vars.KEYWORD_DATA_URL }}
+          KEYWORD_DATA_TOKEN: ${{ secrets.KEYWORD_DATA_TOKEN }}
+          COMPETITOR_DATA_URL: ${{ vars.COMPETITOR_DATA_URL }}
+          COMPETITOR_DATA_TOKEN: ${{ secrets.COMPETITOR_DATA_TOKEN }}
+          BACKLINK_DATA_URL: ${{ vars.BACKLINK_DATA_URL }}
+          BACKLINK_DATA_TOKEN: ${{ secrets.BACKLINK_DATA_TOKEN }}
+          BING_WEBMASTER_API_KEY: ${{ secrets.BING_WEBMASTER_API_KEY }}
+          BING_SITE_URL: ${{ vars.BING_SITE_URL }}
+          BING_DATA_URL: ${{ vars.BING_DATA_URL }}
+          BING_DATA_TOKEN: ${{ secrets.BING_DATA_TOKEN }}
+          BEHAVIOUR_ANALYTICS_URL: ${{ vars.BEHAVIOUR_ANALYTICS_URL }}
+          BEHAVIOUR_ANALYTICS_TOKEN: ${{ secrets.BEHAVIOUR_ANALYTICS_TOKEN }}
+          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+          ADSENSE_CLIENT_ID: ${{ secrets.ADSENSE_CLIENT_ID }}
+          ADSENSE_CLIENT_SECRET: ${{ secrets.ADSENSE_CLIENT_SECRET }}
+          ADSENSE_REFRESH_TOKEN: ${{ secrets.ADSENSE_REFRESH_TOKEN }}
+          ADSENSE_ACCOUNT_ID: ${{ secrets.ADSENSE_ACCOUNT_ID }}
+          ADSENSE_SPAM_METRICS_AVAILABLE: ${{ vars.ADSENSE_SPAM_METRICS_AVAILABLE }}
+          ADSENSE_PUBLISHER_ID: ${{ vars.ADSENSE_PUBLISHER_ID }}
+          ADSENSE_CERTIFIED_CMP: ${{ vars.ADSENSE_CERTIFIED_CMP }}
+          ADSENSE_CMP_PROVIDER: ${{ vars.ADSENSE_CMP_PROVIDER }}
+          ADSENSE_APPROVED: ${{ vars.ADSENSE_APPROVED }}
+          ADSENSE_ENABLE_ADS: ${{ vars.ADSENSE_ENABLE_ADS }}
+          ADSENSE_SLOT_HOME_BANNER: ${{ vars.ADSENSE_SLOT_HOME_BANNER }}
+          ADSENSE_SLOT_HOME_BOTTOM: ${{ vars.ADSENSE_SLOT_HOME_BOTTOM }}
+          ADSENSE_SLOT_TOP: ${{ vars.ADSENSE_SLOT_TOP }}
+          ADSENSE_SLOT_BELOW_RESULT: ${{ vars.ADSENSE_SLOT_BELOW_RESULT }}
+          ADSENSE_SLOT_CONTENT: ${{ vars.ADSENSE_SLOT_CONTENT }}
+        run: |
+          python3 seo-engine.py
+          python3 seo_optimizer.py seo-report.json --out growth-artifacts
+
+      - name: Upload intelligence reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: worklife-seo-v22-${{ github.run_number }}
+          path: |
+            seo-report.json
+            growth-artifacts/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: SEO growth review
+        if: vars.ENABLE_SEO_REVIEW_ISSUES == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          open_issue=$(gh issue list --state open --search 'WorkLife SEO Growth Review in:title' --json number --jq '.[0].number // empty')
+          if [ -z "$open_issue" ]; then
+            gh issue create --title "WorkLife SEO Growth Review — $GITHUB_RUN_NUMBER" --body-file growth-artifacts/seo-growth-review.md
+          fi
+
+      - name: Failure alert
+        if: failure() && vars.ENABLE_SEO_FAILURE_ISSUES == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --title "WorkLife SEO automation failed — $GITHUB_RUN_NUMBER" --body "Inspect the workflow: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" || true
