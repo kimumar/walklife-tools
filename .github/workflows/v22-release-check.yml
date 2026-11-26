@@ -1,0 +1,51 @@
+
+name: WorkLife V2.2 Release Checks
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - seo-v2.2-development
+    paths:
+      - 'WorkLife-V2.2-Full-Release.zip'
+      - '.github/workflows/v22-release-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Extract release package
+        run: |
+          test -s WorkLife-V2.2-Full-Release.zip
+          mkdir -p .v22-package
+          unzip -oq WorkLife-V2.2-Full-Release.zip -d .v22-package
+          rsync -a .v22-package/ ./ --exclude='.git/'
+
+      - name: Full V2.2 build and regression gates
+        env:
+          WALKLIFE_PREVIEW_ORIGIN: https://worklife-tools.online
+        run: node walklife-build.mjs
+
+      - name: Upload validated website
+        uses: actions/upload-artifact@v4
+        with:
+          name: worklife-v22-release-${{ github.run_number }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+          
