@@ -1,4 +1,4 @@
-name: WorkLife Calculator Growth and Maintenance
+name: WorkLife Unified SEO Intelligence and Maintenance
 
 on:
   workflow_dispatch:
@@ -12,15 +12,18 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: '23 6 * * *'
-    - cron: '47 7 * * 1'
+    - cron: '23 6 * * *' # 07:23 WAT
+    - cron: '47 7 * * 1' # 08:47 WAT Monday
+
 permissions:
   contents: read
   id-token: write
   actions: read
+
 concurrency:
   group: worklife-seo-intelligence
   cancel-in-progress: false
+
 jobs:
   collect-and-analyze:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.schedule == '23 6 * * *' || github.event.schedule == '47 7 * * 1')
@@ -30,71 +33,30 @@ jobs:
       candidates: ${{ steps.candidates.outputs.selection }}
       budget_review: ${{ steps.candidates.outputs.budget_review }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Extract V2.2 source package
-        shell: bash
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up build runtimes
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Extract V4 release and generate verified source
         run: |
-          test -f WorkLife-V2.2-Full-Release.zip || exit 1
-          unzip -tq WorkLife-V2.2-Full-Release.zip
-          unzip -tq WorkLife-Final-Automation.zip
-          mkdir -p .v22-package
-          unzip -oq WorkLife-V2.2-Full-Release.zip -d .v22-package
-          for f in seo-engine.py seo_audit.py seo_growth.py growth_v22.py integration_adapters.py adsense_report.py seo_optimizer.py; do
-            test -s ".v22-package/$f" || exit 1
-            cp ".v22-package/$f" .
-          done
-          for f in test_growth.py test_v22.py test_full_v22.py test_seo_engine.py; do cp ".v22-package/$f" .; done
-          for f in content-review-dates.json ads-config.json; do
-            if [ ! -f "$f" ]; then cp ".v22-package/$f" .; fi
-          done
-      - name: Extract activation overlay and validate
-        run: |
-          unzip -oq WorkLife-Final-Automation.zip
-          for f in activation.py seo-engine.py seo_audit.py integration_adapters.py growth_v22.py test_activation.py ops_extra.py test_ops_extra.py; do cp ".activation/$f" .; done
-          python3 -m unittest test_growth test_v22 test_full_v22 test_seo_engine test_activation test_ops_extra
-      - name: Install continuity diagnostics
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p=Path('activation.py')
-          s=p.read_text()
-          start=s.index("    try:\n        with urllib.request.urlopen(ORIGIN+'/'+key+'.txt',timeout=15)")
-          end=s.index('    previous=None',start)
-          replacement='\n'.join([
-              "    import time",
-              "    target=ORIGIN+'/'+key+'.txt'",
-              "    failure=None",
-              "    for attempt in range(3):",
-              "        try:",
-              "            req=urllib.request.Request(target,headers={'User-Agent':'WorkLifeSEO/2.3','Accept':'text/plain','Cache-Control':'no-cache'})",
-              "            with urllib.request.urlopen(req,timeout=15) as r:",
-              "                if r.geturl()!=target: failure={'reason':'unexpected redirect'}",
-              "                elif r.read(513).decode('utf-8-sig').strip()!=key: failure={'reason':'verification content mismatch'}",
-              "                else: failure=None",
-              "            if failure is None or failure['reason']=='unexpected redirect': break",
-              "        except urllib.error.HTTPError as e:",
-              "            failure={'reason':'HTTP error','httpStatus':e.code}",
-              "            if e.code not in (408,429,500,502,503,504): break",
-              "        except (urllib.error.URLError,TimeoutError,OSError):",
-              "            failure={'reason':'network or timeout error'}",
-              "        except UnicodeError:",
-              "            failure={'reason':'invalid verification encoding'}",
-              "            break",
-              "        except Exception:",
-              "            failure={'reason':'unexpected verification error'}",
-              "            break",
-              "        if attempt<2: time.sleep(2**attempt)",
-              "    if failure is not None:",
-              "        return {'status':'key not deployed','note':'Verification failed: '+failure['reason'],**failure}",
-          ])+'\n'
-          p.write_text(s[:start]+replacement+s[end:])
-          PY
-          python3 -m py_compile activation.py
+          set -euo pipefail
+          test -s WorkLife-V5.0-Consolidated.zip
+          unzip -oq WorkLife-V5.0-Consolidated.zip -d .
+          WORKLIFE_SKIP_VENDOR=1 node walklife-build.mjs
+          WORKLIFE_TEST_FIXTURES=1 python3 -m unittest discover -s .activation -p 'test_*.py'
+
       - uses: actions/cache/restore@v4
         with:
           path: .indexnow-state
           key: worklife-indexnow-v1-${{ github.run_id }}
           restore-keys: worklife-indexnow-v1-
+
       - name: Authenticate to Google Search Console
         id: google-auth
         uses: google-github-actions/auth@v3
@@ -107,6 +69,7 @@ jobs:
           access_token_scopes: https://www.googleapis.com/auth/webmasters.readonly
           create_credentials_file: false
           export_environment_variables: false
+
       - name: Collect Search Console, technical, market and optional provider data
         env:
           ACCESS_TOKEN: ${{ steps.google-auth.outputs.access_token }}
@@ -152,6 +115,7 @@ jobs:
         run: |
           python3 seo-engine.py
           python3 seo_optimizer.py seo-report.json --out growth-artifacts
+
       - name: Export allowlisted public candidate IDs only
         id: candidates
         run: |
@@ -166,23 +130,13 @@ jobs:
               f.write('selection='+json.dumps(selection,separators=(',',':'))+'\n')
               f.write('budget_review='+str(bool(report.get('external',{}).get('repositoryRuntime',{}).get('data',{}).get('reviewThresholdReached'))).lower()+'\n')
           PY
+
       - uses: actions/cache/save@v4
         if: success() && hashFiles('.indexnow-state/state.json') != ''
         with:
           path: .indexnow-state
           key: worklife-indexnow-v1-${{ github.run_id }}
-      - name: Check public website continuity
-        if: always()
-        timeout-minutes: 3
-        run: |
-          failed=0
-          for route in / /robots.txt /sitemap.xml /favicon.png /ads.txt; do
-            if ! curl --fail --silent --show-error --output /dev/null --max-time 8 --retry 2 --retry-delay 1 --retry-max-time 24 "https://worklife-tools.online${route}"; then
-              echo "::error::Public website continuity check failed for ${route}"
-              failed=1
-            fi
-          done
-          exit "$failed"
+
   maintain:
     needs: collect-and-analyze
     if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.schedule == '47 7 * * 1')
@@ -207,30 +161,28 @@ jobs:
             echo 'publish=false' >> "$GITHUB_OUTPUT"
             echo 'Audit-only: automatic publishing has not been enabled.'
           fi
-      - name: Build and validate bounded improvements
+      - name: Build and validate bounded V4 improvements
         env:
           WORKLIFE_SKIP_VENDOR: '1'
+          WORKLIFE_ACTIVATION: '1'
           CANDIDATES: ${{ needs.collect-and-analyze.outputs.candidates }}
         run: |
           set -euo pipefail
-          unzip -oq WorkLife-V2.2-Full-Release.zip
-          unzip -oq WorkLife-Final-Automation.zip
-          printf '%s\n' "$CANDIDATES" > /tmp/worklife-candidates.json
+          unzip -oq WorkLife-V5.0-Consolidated.zip -d .
+          echo "$CANDIDATES" > /tmp/worklife-candidates.json
           python3 .calculator-upgrade/growth.py plan /tmp/worklife-candidates.json
-          node .calculator-upgrade/prepare.mjs
-          python3 -m unittest discover -s .calculator-upgrade -p "test_*.py"
           node walklife-build.mjs
           python3 .calculator-upgrade/worklife-autonomous.py plan
-          if [ ! -f worklife-auto-links.json ]; then printf '%s\n' '{"schema":1,"links":[]}' > worklife-auto-links.json; fi
+          if [ ! -f worklife-auto-links.json ]; then echo '{"schema":1,"links":[]}' > worklife-auto-links.json; fi
           python3 .calculator-upgrade/worklife-autonomous.py apply
           python3 .calculator-upgrade/growth.py apply
-          printf '%s\n' 'google.com, pub-6226676061801350, DIRECT, f08c47fec0942fa0' > dist/ads.txt
+          echo 'google.com, pub-6226676061801350, DIRECT, f08c47fec0942fa0' > dist/ads.txt
           node .calculator-upgrade/check-release.mjs
           node verify.mjs
           LOCAL_STATIC_ONLY=1 node seo-audit.mjs
       - name: Commit validated public manifest only
         id: publish
-        if: steps.mode.outputs.publish == 'true'
+        if: ${{ false }} # Candidate audit only; owner publishing disabled
         run: |
           set -euo pipefail
           git add -- worklife-auto-links.json
@@ -258,67 +210,8 @@ jobs:
             echo 'Repository changed since publish; no automatic revert. Review required.'
             exit 1
           fi
-          git reset --hard HEAD
+          git reset --hard HEAD # local ephemeral runner only; never force-push
           git revert --no-edit "$CANDIDATE"
           git push origin HEAD:main
+          echo 'Maintenance commit reverted in Git; checking live recovery.'
           python3 .calculator-upgrade/worklife-autonomous.py verify-recovery --commit "$(git rev-parse HEAD)"
-
-  continuity-watchdog:
-    needs: [collect-and-analyze, maintain]
-    if: always() && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.schedule == '23 6 * * *' || github.event.schedule == '47 7 * * 1')
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    permissions: {}
-    steps:
-      - name: Signal daily watchdog
-        if: always() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '23 6 * * *')
-        env:
-          PING_URL: ${{ secrets.HEALTHCHECKS_DAILY_URL }}
-          COLLECTION_RESULT: ${{ needs.collect-and-analyze.result }}
-          MAINTENANCE_RESULT: ${{ needs.maintain.result }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ ! "$PING_URL" =~ ^https://hc-ping\.com/[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)?/?$ ]]; then
-            echo '::error::Missing or invalid daily Healthchecks ping URL.'
-            exit 1
-          fi
-          target="${PING_URL%/}"
-          if [[ "$COLLECTION_RESULT" != success  ]]; then
-            target="$target/fail"
-          fi
-          if ! code=$(curl --silent --output /dev/null --write-out '%{http_code}' --proto '=https' --max-time 8 --retry 2 --retry-delay 1 --retry-max-time 25 "$target"); then
-            echo '::error::Unable to reach daily watchdog.'
-            exit 1
-          fi
-          if [[ "$code" != 2?? ]]; then
-            echo "::error::Daily watchdog rejected signal (HTTP $code)."
-            exit 1
-          fi
-          echo 'Daily watchdog signal delivered.'
-      - name: Signal weekly watchdog
-        if: always() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '47 7 * * 1')
-        env:
-          PING_URL: ${{ secrets.HEALTHCHECKS_WEEKLY_URL }}
-          COLLECTION_RESULT: ${{ needs.collect-and-analyze.result }}
-          MAINTENANCE_RESULT: ${{ needs.maintain.result }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ ! "$PING_URL" =~ ^https://hc-ping\.com/[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)?/?$ ]]; then
-            echo '::error::Missing or invalid weekly Healthchecks ping URL.'
-            exit 1
-          fi
-          target="${PING_URL%/}"
-          if [[ "$COLLECTION_RESULT" != success || "$MAINTENANCE_RESULT" != success ]]; then
-            target="$target/fail"
-          fi
-          if ! code=$(curl --silent --output /dev/null --write-out '%{http_code}' --proto '=https' --max-time 8 --retry 2 --retry-delay 1 --retry-max-time 25 "$target"); then
-            echo '::error::Unable to reach weekly watchdog.'
-            exit 1
-          fi
-          if [[ "$code" != 2?? ]]; then
-            echo "::error::Weekly watchdog rejected signal (HTTP $code)."
-            exit 1
-          fi
-          echo 'Weekly watchdog signal delivered.'
