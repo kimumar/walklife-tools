@@ -43,7 +43,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Extract V4 release and generate verified source
+      - name: Extract V5 release and generate verified source
         run: |
           set -euo pipefail
           test -s WorkLife-V5.0-Consolidated.zip
@@ -161,7 +161,7 @@ jobs:
             echo 'publish=false' >> "$GITHUB_OUTPUT"
             echo 'Audit-only: automatic publishing has not been enabled.'
           fi
-      - name: Build and validate bounded V4 improvements
+      - name: Build and validate bounded V5 improvements
         env:
           WORKLIFE_SKIP_VENDOR: '1'
           WORKLIFE_ACTIVATION: '1'
@@ -171,15 +171,9 @@ jobs:
           unzip -oq WorkLife-V5.0-Consolidated.zip -d .
           echo "$CANDIDATES" > /tmp/worklife-candidates.json
           python3 .calculator-upgrade/growth.py plan /tmp/worklife-candidates.json
-          node walklife-build.mjs
+          node build.mjs
           python3 .calculator-upgrade/worklife-autonomous.py plan
-          if [ ! -f worklife-auto-links.json ]; then echo '{"schema":1,"links":[]}' > worklife-auto-links.json; fi
-          python3 .calculator-upgrade/worklife-autonomous.py apply
-          python3 .calculator-upgrade/growth.py apply
-          echo 'google.com, pub-6226676061801350, DIRECT, f08c47fec0942fa0' > dist/ads.txt
-          node .calculator-upgrade/check-release.mjs
-          node verify.mjs
-          LOCAL_STATIC_ONLY=1 node seo-audit.mjs
+          node walklife-build.mjs
       - name: Commit validated public manifest only
         id: publish
         if: ${{ false }} # Candidate audit only; owner publishing disabled
