@@ -1,4 +1,4 @@
-name: WorkLife Unified SEO Intelligence and Maintenance
+name: WorkLife V6 Unified Intelligence and Autonomous Maintenance
 
 on:
   workflow_dispatch:
@@ -7,8 +7,8 @@ on:
         description: Submit initial verified sitemap once (optional)
         type: boolean
         default: false
-      enable_updates:
-        description: Enable validated weekly publishing after AdSense review
+      preview_v6:
+        description: Test real candidate changes without publishing
         type: boolean
         default: false
   schedule:
@@ -30,8 +30,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
-      candidates: ${{ steps.candidates.outputs.selection }}
-      budget_review: ${{ steps.candidates.outputs.budget_review }}
+      publishable: ${{ steps.v6.outputs.publishable }}
+      bundle: ${{ steps.v6.outputs.bundle }}
+      base: ${{ steps.v6.outputs.base }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -43,11 +44,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Extract V5 release and generate verified source
+      - name: Extract V6 release and generate verified source
         run: |
           set -euo pipefail
-          test -s WorkLife-V5.0-Consolidated.zip
-          unzip -oq WorkLife-V5.0-Consolidated.zip -d .
+          test -s WorkLife-V6.0-Complete-Release.zip
+          unzip -oq WorkLife-V6.0-Complete-Release.zip -d .
           WORKLIFE_SKIP_VENDOR=1 node walklife-build.mjs
           WORKLIFE_TEST_FIXTURES=1 python3 -m unittest discover -s .activation -p 'test_*.py'
 
@@ -116,20 +117,16 @@ jobs:
           python3 seo-engine.py
           python3 seo_optimizer.py seo-report.json --out growth-artifacts
 
-      - name: Export allowlisted public candidate IDs only
-        id: candidates
-        run: |
-          python3 - <<'PY'
-          import json, os, sys
-          sys.path.insert(0,'.calculator-upgrade')
-          from growth import CAT
-          report=json.load(open('seo-report.json'))
-          evidence=report.get('calculatorGrowth',{})
-          selection={k:[x for x in evidence.get(k,[]) if x in CAT['templates' if k=='templates' else 'metadata']] for k in ('templates','metadata','revertMetadata')}
-          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
-              f.write('selection='+json.dumps(selection,separators=(',',':'))+'\n')
-              f.write('budget_review='+str(bool(report.get('external',{}).get('repositoryRuntime',{}).get('data',{}).get('reviewThresholdReached'))).lower()+'\n')
-          PY
+      - name: Run V6 bounded decision and candidate execution
+        id: v6
+        env:
+          SEO_INGEST_SECRET: ${{ secrets.SEO_INGEST_SECRET }}
+          WORKLIFE_V6_ENABLED: ${{ vars.WORKLIFE_V6_ENABLED }}
+          WORKLIFE_V6_POLICY_JSON: ${{ vars.WORKLIFE_V6_POLICY_JSON }}
+          WORKLIFE_V6_CAPACITY_JSON: ${{ vars.WORKLIFE_V6_CAPACITY_JSON }}
+          WORKLIFE_V6_OFFER_REGISTRY_JSON: ${{ secrets.WORKLIFE_V6_OFFER_REGISTRY_JSON }}
+          WORKLIFE_V6_PREVIEW: ${{ inputs.preview_v6 || 'false' }}
+        run: python3 v6_ci.py analyze
 
       - uses: actions/cache/save@v4
         if: success() && hashFiles('.indexnow-state/state.json') != ''
@@ -139,73 +136,50 @@ jobs:
 
   maintain:
     needs: collect-and-analyze
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.schedule == '47 7 * * 1')
+    if: github.ref == 'refs/heads/main' && needs.collect-and-analyze.outputs.publishable == 'true' && vars.WORKLIFE_V6_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     permissions:
       contents: write
+    env:
+      V6_BASE: ${{ needs.collect-and-analyze.outputs.base }}
+      V6_BUNDLE: ${{ needs.collect-and-analyze.outputs.bundle }}
+      SEO_INGEST_SECRET: ${{ secrets.SEO_INGEST_SECRET }}
+      WORKLIFE_V6_ENABLED: ${{ vars.WORKLIFE_V6_ENABLED }}
+      WORKLIFE_V6_POLICY_JSON: ${{ vars.WORKLIFE_V6_POLICY_JSON }}
+      WORKLIFE_V6_CAPACITY_JSON: ${{ vars.WORKLIFE_V6_CAPACITY_JSON }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.collect-and-analyze.outputs.base }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Determine maintenance mode
-        id: mode
-        env:
-          ENABLE: ${{ (github.event_name == 'workflow_dispatch' && inputs.enable_updates) || (github.event_name == 'schedule' && vars.WORKLIFE_AUTO_PUBLISH == 'true') }}
-          BUDGET_REVIEW: ${{ needs.collect-and-analyze.outputs.budget_review }}
-        run: |
-          if [ "$ENABLE" = true ] && [ "$BUDGET_REVIEW" != true ]; then
-            echo 'publish=true' >> "$GITHUB_OUTPUT"
-          else
-            echo 'publish=false' >> "$GITHUB_OUTPUT"
-            echo 'Audit-only: automatic publishing has not been enabled.'
-          fi
-      - name: Build and validate bounded V5 improvements
-        env:
-          WORKLIFE_SKIP_VENDOR: '1'
-          WORKLIFE_ACTIVATION: '1'
-          CANDIDATES: ${{ needs.collect-and-analyze.outputs.candidates }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Extract and validate exact allowlisted manifest delta
         run: |
           set -euo pipefail
-          unzip -oq WorkLife-V5.0-Consolidated.zip -d .
-          echo "$CANDIDATES" > /tmp/worklife-candidates.json
-          python3 .calculator-upgrade/growth.py plan /tmp/worklife-candidates.json
-          node build.mjs
-          python3 .calculator-upgrade/worklife-autonomous.py plan
+          unzip -oq WorkLife-V6.0-Complete-Release.zip -d .
+          python3 v6_ci.py prepare
+      - name: Full candidate build, vendor tests, static audit and dependency vulnerability check
+        env:
+          SITE_URL: https://worklife-tools.online
+        run: |
+          set -euo pipefail
           node walklife-build.mjs
-      - name: Commit validated public manifest only
-        id: publish
-        if: ${{ false }} # Candidate audit only; owner publishing disabled
+          node .github/scripts/secret-audit.mjs
+          npm audit --audit-level=high
+      - name: Install browser smoke test dependencies
+        run: |
+          python3 -m pip install playwright==1.51.0
+          python3 -m playwright install --with-deps chromium
+      - name: Mandatory mobile interaction tests
+        run: CHROMIUM_PATH="$(python3 -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" python3 mobile-smoke.py
+      - name: Verified deployment with emergency stop, concurrent-change and rollback guards
         run: |
           set -euo pipefail
-          git add -- worklife-auto-links.json
-          if [ -f worklife-growth-manifest.json ]; then git add -- worklife-growth-manifest.json; fi
-          if git diff --cached --quiet; then exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'Maintain validated WorkLife calculator and SEO manifests'
-          git push origin HEAD:main
-          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - name: Verify live publication and health
-        id: live
-        if: steps.publish.outputs.commit != ''
-        env:
-          CANDIDATE: ${{ steps.publish.outputs.commit }}
-        run: python3 .calculator-upgrade/worklife-autonomous.py verify-live --commit "$CANDIDATE"
-      - name: Revert only this maintenance commit if deployment cannot be verified
-        if: failure() && steps.live.outcome == 'failure' && steps.publish.outputs.commit != ''
-        env:
-          CANDIDATE: ${{ steps.publish.outputs.commit }}
-        run: |
-          set -euo pipefail
-          git fetch origin main
-          if [ "$(git rev-parse origin/main)" != "$CANDIDATE" ]; then
-            echo 'Repository changed since publish; no automatic revert. Review required.'
-            exit 1
-          fi
-          git reset --hard HEAD # local ephemeral runner only; never force-push
-          git revert --no-edit "$CANDIDATE"
-          git push origin HEAD:main
-          echo 'Maintenance commit reverted in Git; checking live recovery.'
-          python3 .calculator-upgrade/worklife-autonomous.py verify-recovery --commit "$(git rev-parse HEAD)"
+          python3 v6_ci.py publish
