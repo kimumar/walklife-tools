@@ -1,0 +1,25 @@
+{
+  "history": [
+    {
+      "date": "2026-11-28",
+      "id": "040488613114e24557c1a7fc",
+      "kind": "internal_links",
+      "target": "/tools/biweekly-pay/"
+    },
+    {
+      "date": "2026-11-28",
+      "id": "201151ab09d4a762e2666203",
+      "kind": "internal_links",
+      "target": "/tools/pay-rise/"
+    },
+    {
+      "date": "2026-11-28",
+      "id": "462df7b52589257f30393735",
+      "kind": "internal_links",
+      "target": "/tools/weekly-pay/"
+    }
+  ],
+  "placements": {},
+  "rss": [],
+  "schema": 1
+}

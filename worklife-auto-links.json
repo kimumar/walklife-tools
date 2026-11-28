@@ -1,5 +1,4 @@
 {
-  "schema": 1,
   "links": [
     [
       "/tools/mortgage/",
@@ -32,6 +31,19 @@
     [
       "/tools/reverse-net-pay/",
       "/tools/annual-net-income/"
+    ],
+    [
+      "/tools/biweekly-pay/",
+      "/tools/back-pay/"
+    ],
+    [
+      "/tools/pay-rise/",
+      "/tools/four-week-pay/"
+    ],
+    [
+      "/tools/weekly-pay/",
+      "/tools/four-week-pay/"
     ]
-  ]
+  ],
+  "schema": 1
 }
