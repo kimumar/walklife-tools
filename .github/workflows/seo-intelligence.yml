@@ -1,4 +1,4 @@
-name: WorkLife V6 Unified Intelligence and Autonomous Maintenance
+name: WorkLife V6.1 Unified Intelligence and Autonomous Maintenance
 
 on:
   workflow_dispatch:
@@ -44,21 +44,35 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Extract V6 release and generate verified source
+      - name: Extract V6.1 release
         run: |
-          set -euo pipefail
-          test -s WorkLife-V6.0-Complete-Release.zip
-          unzip -oq WorkLife-V6.0-Complete-Release.zip -d .
+          test -s WorkLife-V6.1-Autonomy-Release.zip
+          unzip -oq WorkLife-V6.1-Autonomy-Release.zip -d .
+      - name: Automatic infrastructure capacity preflight
+        id: capacity
+        env:
+          SEO_INGEST_SECRET: ${{ secrets.SEO_INGEST_SECRET }}
+          WORKLIFE_ACTIONS_TOKEN: ${{ github.token }}
+          WORKLIFE_GITHUB_BILLING_TOKEN: ${{ secrets.WORKLIFE_GITHUB_BILLING_TOKEN }}
+          WORKLIFE_CAPACITY_TOKEN: ${{ secrets.WORKLIFE_CAPACITY_TOKEN }}
+          CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 v6_ci.py preflight
+      - name: Generate verified source
+        if: steps.capacity.outputs.suspend != 'true'
+        run: |
           WORKLIFE_SKIP_VENDOR=1 node walklife-build.mjs
           WORKLIFE_TEST_FIXTURES=1 python3 -m unittest discover -s .activation -p 'test_*.py'
 
       - uses: actions/cache/restore@v4
+        if: steps.capacity.outputs.suspend != 'true'
         with:
           path: .indexnow-state
           key: worklife-indexnow-v1-${{ github.run_id }}
           restore-keys: worklife-indexnow-v1-
 
       - name: Authenticate to Google Search Console
+        if: steps.capacity.outputs.suspend != 'true'
         id: google-auth
         uses: google-github-actions/auth@v3
         with:
@@ -72,6 +86,7 @@ jobs:
           export_environment_variables: false
 
       - name: Collect Search Console, technical, market and optional provider data
+        if: steps.capacity.outputs.suspend != 'true'
         env:
           ACCESS_TOKEN: ${{ steps.google-auth.outputs.access_token }}
           SEO_INGEST_URL: ${{ vars.SEO_INGEST_URL }}
@@ -118,18 +133,23 @@ jobs:
           python3 seo_optimizer.py seo-report.json --out growth-artifacts
 
       - name: Run V6 bounded decision and candidate execution
+        if: steps.capacity.outputs.suspend != 'true'
         id: v6
         env:
           SEO_INGEST_SECRET: ${{ secrets.SEO_INGEST_SECRET }}
           WORKLIFE_V6_ENABLED: ${{ vars.WORKLIFE_V6_ENABLED }}
           WORKLIFE_V6_POLICY_JSON: ${{ vars.WORKLIFE_V6_POLICY_JSON }}
-          WORKLIFE_V6_CAPACITY_JSON: ${{ vars.WORKLIFE_V6_CAPACITY_JSON }}
           WORKLIFE_V6_OFFER_REGISTRY_JSON: ${{ secrets.WORKLIFE_V6_OFFER_REGISTRY_JSON }}
           WORKLIFE_V6_PREVIEW: ${{ inputs.preview_v6 || 'false' }}
+          WORKLIFE_ACTIONS_TOKEN: ${{ github.token }}
+          WORKLIFE_GITHUB_BILLING_TOKEN: ${{ secrets.WORKLIFE_GITHUB_BILLING_TOKEN }}
+          WORKLIFE_CAPACITY_TOKEN: ${{ secrets.WORKLIFE_CAPACITY_TOKEN }}
+          CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: python3 v6_ci.py analyze
 
       - uses: actions/cache/save@v4
-        if: success() && hashFiles('.indexnow-state/state.json') != ''
+        if: success() && steps.capacity.outputs.suspend != 'true' && inputs.initial_indexnow == true && hashFiles('.indexnow-state/state.json') != ''
         with:
           path: .indexnow-state
           key: worklife-indexnow-v1-${{ github.run_id }}
@@ -144,10 +164,8 @@ jobs:
     env:
       V6_BASE: ${{ needs.collect-and-analyze.outputs.base }}
       V6_BUNDLE: ${{ needs.collect-and-analyze.outputs.bundle }}
-      SEO_INGEST_SECRET: ${{ secrets.SEO_INGEST_SECRET }}
       WORKLIFE_V6_ENABLED: ${{ vars.WORKLIFE_V6_ENABLED }}
       WORKLIFE_V6_POLICY_JSON: ${{ vars.WORKLIFE_V6_POLICY_JSON }}
-      WORKLIFE_V6_CAPACITY_JSON: ${{ vars.WORKLIFE_V6_CAPACITY_JSON }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -159,9 +177,11 @@ jobs:
         with:
           python-version: '3.12'
       - name: Extract and validate exact allowlisted manifest delta
+        env:
+          SEO_INGEST_SECRET: ${{ secrets.SEO_INGEST_SECRET }}
         run: |
           set -euo pipefail
-          unzip -oq WorkLife-V6.0-Complete-Release.zip -d .
+          unzip -oq WorkLife-V6.1-Autonomy-Release.zip -d .
           python3 v6_ci.py prepare
       - name: Full candidate build, vendor tests, static audit and dependency vulnerability check
         env:
@@ -178,6 +198,13 @@ jobs:
       - name: Mandatory mobile interaction tests
         run: CHROMIUM_PATH="$(python3 -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" python3 mobile-smoke.py
       - name: Verified deployment with emergency stop, concurrent-change and rollback guards
+        env:
+          SEO_INGEST_SECRET: ${{ secrets.SEO_INGEST_SECRET }}
+          WORKLIFE_ACTIONS_TOKEN: ${{ github.token }}
+          WORKLIFE_GITHUB_BILLING_TOKEN: ${{ secrets.WORKLIFE_GITHUB_BILLING_TOKEN }}
+          WORKLIFE_CAPACITY_TOKEN: ${{ secrets.WORKLIFE_CAPACITY_TOKEN }}
+          CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           git config user.name 'github-actions[bot]'
