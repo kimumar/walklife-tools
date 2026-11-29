@@ -1,4 +1,28 @@
 {
+  "designs": {
+    "/energy/": {
+      "links": [
+        "#days",
+        "#plans",
+        "#comparison"
+      ],
+      "variant": "workspace-start"
+    },
+    "/health-costs/": {
+      "links": [
+        "#plans",
+        "#comparison"
+      ],
+      "variant": "workspace-start"
+    },
+    "/living/": {
+      "links": [
+        "#plans",
+        "#comparison"
+      ],
+      "variant": "workspace-start"
+    }
+  },
   "history": [
     {
       "date": "2026-11-28",
@@ -17,6 +41,24 @@
       "id": "462df7b52589257f30393735",
       "kind": "internal_links",
       "target": "/tools/weekly-pay/"
+    },
+    {
+      "date": "2026-11-29",
+      "id": "0105d294027a1c55bfcbfbe1",
+      "kind": "product_design",
+      "target": "/living/"
+    },
+    {
+      "date": "2026-11-29",
+      "id": "10a2692efcddb127ca4e5f52",
+      "kind": "product_design",
+      "target": "/health-costs/"
+    },
+    {
+      "date": "2026-11-29",
+      "id": "4d3e4bfe2fc9cb7fea2f5bdf",
+      "kind": "product_design",
+      "target": "/energy/"
     }
   ],
   "placements": {},
