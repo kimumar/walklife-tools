@@ -1,4 +1,4 @@
-name: WorkLife V7.2 Unified Intelligence and Autonomous Maintenance
+name: WorkLife V7.4 Unified Intelligence and Autonomous Maintenance
 
 on:
   workflow_dispatch:
@@ -41,16 +41,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-
-      - name: Extract V7.2 release
+      - name: Extract V7.4 release
         run: |
-          test -s WorkLife-V7.2-Studio-Scholar-Candidate.zip
-          unzip -oq WorkLife-V7.2-Studio-Scholar-Candidate.zip -d .
-
+          test -s WorkLife-V7.4-Autonomous-Product-Ecosystem.zip
+          unzip -oq WorkLife-V7.4-Autonomous-Product-Ecosystem.zip -d .
       - name: Automatic infrastructure capacity preflight
         id: capacity
         env:
@@ -61,7 +58,6 @@ jobs:
           CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: python3 v6_ci.py preflight
-
       - name: Generate verified source
         if: steps.capacity.outputs.suspend != 'true'
         run: |
@@ -145,6 +141,7 @@ jobs:
           WORKLIFE_V6_POLICY_JSON: ${{ vars.WORKLIFE_V6_POLICY_JSON }}
           WORKLIFE_V6_OFFER_REGISTRY_JSON: ${{ secrets.WORKLIFE_V6_OFFER_REGISTRY_JSON }}
           WORKLIFE_V6_PREVIEW: ${{ inputs.preview_v6 || 'false' }}
+          WORKLIFE_MODEL_HEALTH: ${{ github.event.schedule == '47 7 * * 1' || inputs.preview_v6 == true }}
           WORKLIFE_ACTIONS_TOKEN: ${{ github.token }}
           WORKLIFE_GITHUB_BILLING_TOKEN: ${{ secrets.WORKLIFE_GITHUB_BILLING_TOKEN }}
           WORKLIFE_CAPACITY_TOKEN: ${{ secrets.WORKLIFE_CAPACITY_TOKEN }}
@@ -153,7 +150,7 @@ jobs:
         run: python3 v6_ci.py analyze
 
       - uses: actions/cache/save@v4
-        if: success() && steps.capacity.outputs.suspend != 'true' && inputs.initial_indexnow == true && hashFiles('.indexnow-state/state.json') != ''
+        if: success() && steps.capacity.outputs.suspend != 'true' && hashFiles('.indexnow-state/state.json') != ''
         with:
           path: .indexnow-state
           key: worklife-indexnow-v1-${{ github.run_id }}
@@ -174,23 +171,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.collect-and-analyze.outputs.base }}
-
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-
       - name: Extract and validate exact allowlisted manifest delta
         env:
           SEO_INGEST_SECRET: ${{ secrets.SEO_INGEST_SECRET }}
         run: |
           set -euo pipefail
-          unzip -oq WorkLife-V7.2-Studio-Scholar-Candidate.zip -d .
+          unzip -oq WorkLife-V7.4-Autonomous-Product-Ecosystem.zip -d .
           python3 v6_ci.py prepare
-
       - name: Full candidate build, vendor tests, static audit and dependency vulnerability check
         env:
           SITE_URL: https://worklife-tools.online
@@ -199,15 +192,12 @@ jobs:
           node walklife-build.mjs
           node .github/scripts/secret-audit.mjs
           npm audit --audit-level=high
-
       - name: Install browser smoke test dependencies
         run: |
           python3 -m pip install playwright==1.51.0
           python3 -m playwright install --with-deps chromium
-
       - name: Mandatory mobile interaction tests
         run: CHROMIUM_PATH="$(python3 -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" python3 mobile-smoke.py
-
       - name: Verified deployment with emergency stop, concurrent-change and rollback guards
         env:
           SEO_INGEST_SECRET: ${{ secrets.SEO_INGEST_SECRET }}
@@ -221,3 +211,12 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           python3 v6_ci.py publish
+
+      - name: Notify IndexNow of verified changes
+        if: success()
+        env:
+          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+        run: |
+          if [ -z "$INDEXNOW_KEY" ]; then echo "IndexNow not configured; sitemap remains available"; exit 0; fi
+          python3 -c 'import json; from pathlib import Path; actions=json.loads(Path("/tmp/worklife-v6-validated-actions.json").read_text()); Path("/tmp/worklife-changed-urls.txt").write_text("\n".join(sorted({"https://worklife-tools.online"+a["target"] for a in actions}|{"https://worklife-tools.online/"}))+"\n")'
+          SITE_URL=https://worklife-tools.online CHANGED_URLS_FILE=/tmp/worklife-changed-urls.txt node indexnow.mjs || echo "IndexNow notification deferred; scheduled crawl retries changed URLs"
