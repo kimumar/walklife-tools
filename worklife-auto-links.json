@@ -47,6 +47,18 @@
     [
       "/tools/mortgage-affordability/",
       "/tools/mortgage-pmi-estimate/"
+    ],
+    [
+      "/tools/shift-pay/",
+      "/tools/shift-allowance/"
+    ],
+    [
+      "/tools/mortgage-total-payment/",
+      "/tools/mortgage-equity/"
+    ],
+    [
+      "/tools/daily-pay/",
+      "/tools/reverse-net-pay/"
     ]
   ],
   "schema": 1

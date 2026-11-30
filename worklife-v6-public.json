@@ -92,6 +92,24 @@
       "id": "28c1147ec9ec8d204ae5974e",
       "kind": "internal_links",
       "target": "/tools/mortgage-affordability/"
+    },
+    {
+      "date": "2026-11-30",
+      "id": "54e932df19e6ffe0106e9b88",
+      "kind": "internal_links",
+      "target": "/tools/shift-pay/"
+    },
+    {
+      "date": "2026-11-30",
+      "id": "79664a638334d11b434ef083",
+      "kind": "internal_links",
+      "target": "/tools/mortgage-total-payment/"
+    },
+    {
+      "date": "2026-11-30",
+      "id": "cb5a26778776e5efb78deea8",
+      "kind": "internal_links",
+      "target": "/tools/daily-pay/"
     }
   ],
   "placements": {},
