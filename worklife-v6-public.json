@@ -21,6 +21,21 @@
         "#comparison"
       ],
       "variant": "workspace-start"
+    },
+    "/scholar/": {
+      "links": [
+        "#scholar-question",
+        "#scholar-photo",
+        "#scholar-formula"
+      ],
+      "variant": "workspace-start"
+    },
+    "/studio/": {
+      "links": [
+        "#studio-files",
+        "#studio-app"
+      ],
+      "variant": "workspace-start"
     }
   },
   "history": [
@@ -59,6 +74,24 @@
       "id": "4d3e4bfe2fc9cb7fea2f5bdf",
       "kind": "product_design",
       "target": "/energy/"
+    },
+    {
+      "date": "2026-11-30",
+      "id": "7415aef38592e33a02bd503a",
+      "kind": "product_design",
+      "target": "/studio/"
+    },
+    {
+      "date": "2026-11-30",
+      "id": "e4139da5ad4f3e1f5063446b",
+      "kind": "product_design",
+      "target": "/scholar/"
+    },
+    {
+      "date": "2026-11-30",
+      "id": "28c1147ec9ec8d204ae5974e",
+      "kind": "internal_links",
+      "target": "/tools/mortgage-affordability/"
     }
   ],
   "placements": {},

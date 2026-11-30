@@ -43,6 +43,10 @@
     [
       "/tools/weekly-pay/",
       "/tools/four-week-pay/"
+    ],
+    [
+      "/tools/mortgage-affordability/",
+      "/tools/mortgage-pmi-estimate/"
     ]
   ],
   "schema": 1
