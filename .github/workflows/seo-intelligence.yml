@@ -12,7 +12,7 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: '23 6 * * *' # 07:23 WAT
+    - cron: '23 6 * * *' # 07:23 WAT daily
     - cron: '47 7 * * 1' # 08:47 WAT Monday
 
 permissions:
@@ -33,6 +33,7 @@ jobs:
       publishable: ${{ steps.v6.outputs.publishable }}
       bundle: ${{ steps.v6.outputs.bundle }}
       base: ${{ steps.v6.outputs.base }}
+      capacity_suspended: ${{ steps.capacity.outputs.suspend }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -41,13 +42,18 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - uses: actions/setup-python@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+
       - name: Extract V7.4 release
         run: |
+          set -euo pipefail
           test -s WorkLife-V7.4-Autonomous-Product-Ecosystem.zip
           unzip -oq WorkLife-V7.4-Autonomous-Product-Ecosystem.zip -d .
+
       - name: Automatic infrastructure capacity preflight
         id: capacity
         env:
@@ -58,14 +64,17 @@ jobs:
           CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: python3 v6_ci.py preflight
+
       - name: Generate verified source
         if: steps.capacity.outputs.suspend != 'true'
         run: |
+          set -euo pipefail
           WORKLIFE_SKIP_VENDOR=1 node walklife-build.mjs
           WORKLIFE_TEST_FIXTURES=1 python3 -m unittest discover -s .activation -p 'test_*.py'
 
-      - uses: actions/cache/restore@v4
+      - name: Restore IndexNow state
         if: steps.capacity.outputs.suspend != 'true'
+        uses: actions/cache/restore@v4
         with:
           path: .indexnow-state
           key: worklife-indexnow-v1-${{ github.run_id }}
@@ -129,6 +138,7 @@ jobs:
           COMPETITOR_SITEMAPS: ${{ vars.COMPETITOR_SITEMAPS }}
           INDEXNOW_INITIAL: ${{ inputs.initial_indexnow || 'false' }}
         run: |
+          set -euo pipefail
           python3 seo-engine.py
           python3 seo_optimizer.py seo-report.json --out growth-artifacts
 
@@ -141,7 +151,7 @@ jobs:
           WORKLIFE_V6_POLICY_JSON: ${{ vars.WORKLIFE_V6_POLICY_JSON }}
           WORKLIFE_V6_OFFER_REGISTRY_JSON: ${{ secrets.WORKLIFE_V6_OFFER_REGISTRY_JSON }}
           WORKLIFE_V6_PREVIEW: ${{ inputs.preview_v6 || 'false' }}
-          WORKLIFE_MODEL_HEALTH: ${{ github.event.schedule == '47 7 * * 1' || inputs.preview_v6 == true }}
+          WORKLIFE_MODEL_HEALTH: ${{ github.event_name == 'schedule' || inputs.preview_v6 == true }}
           WORKLIFE_ACTIONS_TOKEN: ${{ github.token }}
           WORKLIFE_GITHUB_BILLING_TOKEN: ${{ secrets.WORKLIFE_GITHUB_BILLING_TOKEN }}
           WORKLIFE_CAPACITY_TOKEN: ${{ secrets.WORKLIFE_CAPACITY_TOKEN }}
@@ -149,42 +159,87 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: python3 v6_ci.py analyze
 
-      - uses: actions/cache/save@v4
+      - name: Save IndexNow state
         if: success() && steps.capacity.outputs.suspend != 'true' && hashFiles('.indexnow-state/state.json') != ''
+        uses: actions/cache/save@v4
         with:
           path: .indexnow-state
           key: worklife-indexnow-v1-${{ github.run_id }}
 
   maintain:
     needs: collect-and-analyze
-    if: github.ref == 'refs/heads/main' && needs.collect-and-analyze.outputs.publishable == 'true' && vars.WORKLIFE_V6_ENABLED == 'true'
+    # Expose the maintenance decision instead of silently skipping the whole job.
+    if: always() && github.ref == 'refs/heads/main' && needs.collect-and-analyze.result != 'cancelled'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     permissions:
       contents: write
+      actions: read
     env:
       V6_BASE: ${{ needs.collect-and-analyze.outputs.base }}
       V6_BUNDLE: ${{ needs.collect-and-analyze.outputs.bundle }}
       WORKLIFE_V6_ENABLED: ${{ vars.WORKLIFE_V6_ENABLED }}
       WORKLIFE_V6_POLICY_JSON: ${{ vars.WORKLIFE_V6_POLICY_JSON }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@v4
         with:
-          ref: ${{ needs.collect-and-analyze.outputs.base }}
-      - uses: actions/setup-node@v4
+          ref: ${{ needs.collect-and-analyze.outputs.base || github.sha }}
+
+      - name: Set up build runtimes
+        uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - uses: actions/setup-python@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+
+      - name: Report maintenance decision
+        env:
+          COLLECT_RESULT: ${{ needs.collect-and-analyze.result }}
+          CAPACITY_SUSPENDED: ${{ needs.collect-and-analyze.outputs.capacity_suspended }}
+          PUBLISHABLE: ${{ needs.collect-and-analyze.outputs.publishable }}
+          V6_ENABLED: ${{ vars.WORKLIFE_V6_ENABLED }}
+        run: |
+          set -euo pipefail
+          {
+            echo "## Maintenance decision"
+            echo "- Collection job: $COLLECT_RESULT"
+            echo "- Capacity suspension: ${CAPACITY_SUSPENDED:-not reported}"
+            echo "- V6 enabled: ${V6_ENABLED:-not set}"
+            echo "- Publishable candidate: ${PUBLISHABLE:-not reported}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$COLLECT_RESULT" != "success" ]; then
+            echo "::error::Collection/analysis did not complete successfully (result: $COLLECT_RESULT). No deployment will be attempted."
+            exit 1
+          fi
+          if [ "$CAPACITY_SUSPENDED" = "true" ]; then
+            echo "::warning::Maintenance safely held: infrastructure capacity preflight requested suspension."
+            exit 0
+          fi
+          if [ "$V6_ENABLED" != "true" ]; then
+            echo "::warning::Maintenance did not publish: repository variable WORKLIFE_V6_ENABLED is not set to the exact value true."
+            exit 0
+          fi
+          if [ "$PUBLISHABLE" != "true" ]; then
+            echo "::warning::Maintenance did not publish: V6 did not approve a publishable candidate in this run. Check the collect-and-analyze V6 decision logs."
+            exit 0
+          fi
+          echo "::notice::An approved candidate is available and V6 is enabled. The guarded build and deployment pipeline will run."
+
       - name: Extract and validate exact allowlisted manifest delta
+        if: needs.collect-and-analyze.result == 'success' && needs.collect-and-analyze.outputs.publishable == 'true' && vars.WORKLIFE_V6_ENABLED == 'true'
         env:
           SEO_INGEST_SECRET: ${{ secrets.SEO_INGEST_SECRET }}
         run: |
           set -euo pipefail
           unzip -oq WorkLife-V7.4-Autonomous-Product-Ecosystem.zip -d .
           python3 v6_ci.py prepare
+
       - name: Full candidate build, vendor tests, static audit and dependency vulnerability check
+        if: needs.collect-and-analyze.result == 'success' && needs.collect-and-analyze.outputs.publishable == 'true' && vars.WORKLIFE_V6_ENABLED == 'true'
         env:
           SITE_URL: https://worklife-tools.online
         run: |
@@ -192,13 +247,22 @@ jobs:
           node walklife-build.mjs
           node .github/scripts/secret-audit.mjs
           npm audit --audit-level=high
+
       - name: Install browser smoke test dependencies
+        if: needs.collect-and-analyze.result == 'success' && needs.collect-and-analyze.outputs.publishable == 'true' && vars.WORKLIFE_V6_ENABLED == 'true'
         run: |
+          set -euo pipefail
           python3 -m pip install playwright==1.51.0
           python3 -m playwright install --with-deps chromium
+
       - name: Mandatory mobile interaction tests
-        run: CHROMIUM_PATH="$(python3 -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" python3 mobile-smoke.py
+        if: needs.collect-and-analyze.result == 'success' && needs.collect-and-analyze.outputs.publishable == 'true' && vars.WORKLIFE_V6_ENABLED == 'true'
+        run: |
+          set -euo pipefail
+          CHROMIUM_PATH="$(python3 -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" python3 mobile-smoke.py
+
       - name: Verified deployment with emergency stop, concurrent-change and rollback guards
+        if: needs.collect-and-analyze.result == 'success' && needs.collect-and-analyze.outputs.publishable == 'true' && vars.WORKLIFE_V6_ENABLED == 'true'
         env:
           SEO_INGEST_SECRET: ${{ secrets.SEO_INGEST_SECRET }}
           WORKLIFE_ACTIONS_TOKEN: ${{ github.token }}
@@ -213,10 +277,14 @@ jobs:
           python3 v6_ci.py publish
 
       - name: Notify IndexNow of verified changes
-        if: success()
+        if: success() && needs.collect-and-analyze.result == 'success' && needs.collect-and-analyze.outputs.publishable == 'true' && vars.WORKLIFE_V6_ENABLED == 'true'
         env:
           INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
         run: |
-          if [ -z "$INDEXNOW_KEY" ]; then echo "IndexNow not configured; sitemap remains available"; exit 0; fi
+          set -euo pipefail
+          if [ -z "$INDEXNOW_KEY" ]; then
+            echo "IndexNow not configured; sitemap remains available"
+            exit 0
+          fi
           python3 -c 'import json; from pathlib import Path; actions=json.loads(Path("/tmp/worklife-v6-validated-actions.json").read_text()); Path("/tmp/worklife-changed-urls.txt").write_text("\n".join(sorted({"https://worklife-tools.online"+a["target"] for a in actions}|{"https://worklife-tools.online/"}))+"\n")'
           SITE_URL=https://worklife-tools.online CHANGED_URLS_FILE=/tmp/worklife-changed-urls.txt node indexnow.mjs || echo "IndexNow notification deferred; scheduled crawl retries changed URLs"
