@@ -12,7 +12,7 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: '23 6 * * *' # 07:23 WAT daily
+    - cron: '10 4 * * *' # 05:10 WAT (06:00 dashboard target) daily
     - cron: '47 7 * * 1' # 08:47 WAT Monday
 
 permissions:
@@ -26,7 +26,7 @@ concurrency:
 
 jobs:
   collect-and-analyze:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.schedule == '23 6 * * *' || github.event.schedule == '47 7 * * 1')
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.schedule == '10 4 * * *' || github.event.schedule == '47 7 * * 1')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     outputs:
@@ -67,6 +67,8 @@ jobs:
 
       - name: Generate verified source
         if: steps.capacity.outputs.suspend != 'true'
+        env:
+          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
         run: |
           set -euo pipefail
           WORKLIFE_SKIP_VENDOR=1 node walklife-build.mjs
@@ -159,6 +161,15 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: python3 v6_ci.py analyze
 
+      - name: Retain growth diagnostic artifacts
+        if: always() && steps.capacity.outputs.suspend != 'true' && github.event.repository.private == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: growth-artifacts
+          path: growth-artifacts/
+          retention-days: 14
+          if-no-files-found: warn
+
       - name: Save IndexNow state
         if: success() && steps.capacity.outputs.suspend != 'true' && hashFiles('.indexnow-state/state.json') != ''
         uses: actions/cache/save@v4
@@ -242,6 +253,7 @@ jobs:
         if: needs.collect-and-analyze.result == 'success' && needs.collect-and-analyze.outputs.publishable == 'true' && vars.WORKLIFE_V6_ENABLED == 'true'
         env:
           SITE_URL: https://worklife-tools.online
+          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
         run: |
           set -euo pipefail
           node walklife-build.mjs
