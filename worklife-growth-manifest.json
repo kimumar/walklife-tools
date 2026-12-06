@@ -1,6 +1,14 @@
 {
-  "metadata": [],
-  "metadataDates": {},
+  "metadata": [
+    "/tools/salary-to-hourly/",
+    "/tools/multiple-jobs-pay/",
+    "/utilities/exercise-duration/"
+  ],
+  "metadataDates": {
+    "/tools/multiple-jobs-pay/": "2026-12-06",
+    "/tools/salary-to-hourly/": "2026-12-06",
+    "/utilities/exercise-duration/": "2026-12-06"
+  },
   "retiredMetadata": [],
   "schema": 2,
   "templates": []

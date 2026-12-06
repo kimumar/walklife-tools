@@ -110,6 +110,24 @@
       "id": "cb5a26778776e5efb78deea8",
       "kind": "internal_links",
       "target": "/tools/daily-pay/"
+    },
+    {
+      "date": "2026-12-06",
+      "id": "ce0489473d566d57a48f0346",
+      "kind": "metadata",
+      "target": "/tools/salary-to-hourly/"
+    },
+    {
+      "date": "2026-12-06",
+      "id": "fb266a91e7f055a0e89851ef",
+      "kind": "metadata",
+      "target": "/tools/multiple-jobs-pay/"
+    },
+    {
+      "date": "2026-12-06",
+      "id": "ed87f585eab6d8cd8a35e8ad",
+      "kind": "metadata",
+      "target": "/utilities/exercise-duration/"
     }
   ],
   "placements": {},
