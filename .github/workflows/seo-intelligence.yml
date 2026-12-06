@@ -1,4 +1,4 @@
-name: WorkLife V7.4 Unified Intelligence and Autonomous Maintenance
+name: WorkLife V8.0 RC3 Autonomous Publishing and Intelligence
 
 on:
   workflow_dispatch:
@@ -48,11 +48,11 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Extract V7.4 release
+      - name: Extract V8.0 release
         run: |
           set -euo pipefail
-          test -s WorkLife-V7.4-Autonomous-Product-Ecosystem.zip
-          unzip -oq WorkLife-V7.4-Autonomous-Product-Ecosystem.zip -d .
+          test -s WorkLife-V8.0-Autonomous-Publishing-RC3.zip
+          unzip -oq WorkLife-V8.0-Autonomous-Publishing-RC3.zip -d .
 
       - name: Automatic infrastructure capacity preflight
         id: capacity
@@ -149,7 +149,7 @@ jobs:
         id: v6
         env:
           SEO_INGEST_SECRET: ${{ secrets.SEO_INGEST_SECRET }}
-          WORKLIFE_V6_ENABLED: ${{ vars.WORKLIFE_V6_ENABLED }}
+          WORKLIFE_V6_ENABLED: ${{ vars.WORKLIFE_V6_ENABLED || 'true' }}
           WORKLIFE_V6_POLICY_JSON: ${{ vars.WORKLIFE_V6_POLICY_JSON }}
           WORKLIFE_V6_OFFER_REGISTRY_JSON: ${{ secrets.WORKLIFE_V6_OFFER_REGISTRY_JSON }}
           WORKLIFE_V6_PREVIEW: ${{ inputs.preview_v6 || 'false' }}
@@ -182,14 +182,14 @@ jobs:
     # Expose the maintenance decision instead of silently skipping the whole job.
     if: always() && github.ref == 'refs/heads/main' && needs.collect-and-analyze.result != 'cancelled'
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 70
     permissions:
       contents: write
       actions: read
     env:
       V6_BASE: ${{ needs.collect-and-analyze.outputs.base }}
       V6_BUNDLE: ${{ needs.collect-and-analyze.outputs.bundle }}
-      WORKLIFE_V6_ENABLED: ${{ vars.WORKLIFE_V6_ENABLED }}
+      WORKLIFE_V6_ENABLED: ${{ vars.WORKLIFE_V6_ENABLED || 'true' }}
       WORKLIFE_V6_POLICY_JSON: ${{ vars.WORKLIFE_V6_POLICY_JSON }}
     steps:
       - name: Check out repository
@@ -212,14 +212,14 @@ jobs:
           COLLECT_RESULT: ${{ needs.collect-and-analyze.result }}
           CAPACITY_SUSPENDED: ${{ needs.collect-and-analyze.outputs.capacity_suspended }}
           PUBLISHABLE: ${{ needs.collect-and-analyze.outputs.publishable }}
-          V6_ENABLED: ${{ vars.WORKLIFE_V6_ENABLED }}
+          V6_ENABLED: ${{ vars.WORKLIFE_V6_ENABLED || 'true' }}
         run: |
           set -euo pipefail
           {
             echo "## Maintenance decision"
             echo "- Collection job: $COLLECT_RESULT"
             echo "- Capacity suspension: ${CAPACITY_SUSPENDED:-not reported}"
-            echo "- V6 enabled: ${V6_ENABLED:-not set}"
+            echo "- Publishing enabled (defaults on): ${V6_ENABLED:-not set}"
             echo "- Publishable candidate: ${PUBLISHABLE:-not reported}"
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$COLLECT_RESULT" != "success" ]; then
@@ -231,7 +231,7 @@ jobs:
             exit 0
           fi
           if [ "$V6_ENABLED" != "true" ]; then
-            echo "::warning::Maintenance did not publish: repository variable WORKLIFE_V6_ENABLED is not set to the exact value true."
+            echo "::warning::Maintenance did not publish: repository publishing switch is explicitly disabled or invalid."
             exit 0
           fi
           if [ "$PUBLISHABLE" != "true" ]; then
@@ -241,16 +241,16 @@ jobs:
           echo "::notice::An approved candidate is available and V6 is enabled. The guarded build and deployment pipeline will run."
 
       - name: Extract and validate exact allowlisted manifest delta
-        if: needs.collect-and-analyze.result == 'success' && needs.collect-and-analyze.outputs.publishable == 'true' && vars.WORKLIFE_V6_ENABLED == 'true'
+        if: needs.collect-and-analyze.result == 'success' && needs.collect-and-analyze.outputs.publishable == 'true' && env.WORKLIFE_V6_ENABLED == 'true'
         env:
           SEO_INGEST_SECRET: ${{ secrets.SEO_INGEST_SECRET }}
         run: |
           set -euo pipefail
-          unzip -oq WorkLife-V7.4-Autonomous-Product-Ecosystem.zip -d .
+          unzip -oq WorkLife-V8.0-Autonomous-Publishing-RC3.zip -d .
           python3 v6_ci.py prepare
 
       - name: Full candidate build, vendor tests, static audit and dependency vulnerability check
-        if: needs.collect-and-analyze.result == 'success' && needs.collect-and-analyze.outputs.publishable == 'true' && vars.WORKLIFE_V6_ENABLED == 'true'
+        if: needs.collect-and-analyze.result == 'success' && needs.collect-and-analyze.outputs.publishable == 'true' && env.WORKLIFE_V6_ENABLED == 'true'
         env:
           SITE_URL: https://worklife-tools.online
           INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
@@ -261,20 +261,21 @@ jobs:
           npm audit --audit-level=high
 
       - name: Install browser smoke test dependencies
-        if: needs.collect-and-analyze.result == 'success' && needs.collect-and-analyze.outputs.publishable == 'true' && vars.WORKLIFE_V6_ENABLED == 'true'
+        if: needs.collect-and-analyze.result == 'success' && needs.collect-and-analyze.outputs.publishable == 'true' && env.WORKLIFE_V6_ENABLED == 'true'
         run: |
           set -euo pipefail
           python3 -m pip install playwright==1.51.0
           python3 -m playwright install --with-deps chromium
 
       - name: Mandatory mobile interaction tests
-        if: needs.collect-and-analyze.result == 'success' && needs.collect-and-analyze.outputs.publishable == 'true' && vars.WORKLIFE_V6_ENABLED == 'true'
+        if: needs.collect-and-analyze.result == 'success' && needs.collect-and-analyze.outputs.publishable == 'true' && env.WORKLIFE_V6_ENABLED == 'true'
         run: |
           set -euo pipefail
           CHROMIUM_PATH="$(python3 -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" python3 mobile-smoke.py
+          python3 v8-mobile-smoke.py
 
       - name: Verified deployment with emergency stop, concurrent-change and rollback guards
-        if: needs.collect-and-analyze.result == 'success' && needs.collect-and-analyze.outputs.publishable == 'true' && vars.WORKLIFE_V6_ENABLED == 'true'
+        if: needs.collect-and-analyze.result == 'success' && needs.collect-and-analyze.outputs.publishable == 'true' && env.WORKLIFE_V6_ENABLED == 'true'
         env:
           SEO_INGEST_SECRET: ${{ secrets.SEO_INGEST_SECRET }}
           WORKLIFE_ACTIONS_TOKEN: ${{ github.token }}
@@ -289,7 +290,7 @@ jobs:
           python3 v6_ci.py publish
 
       - name: Notify IndexNow of verified changes
-        if: success() && needs.collect-and-analyze.result == 'success' && needs.collect-and-analyze.outputs.publishable == 'true' && vars.WORKLIFE_V6_ENABLED == 'true'
+        if: success() && needs.collect-and-analyze.result == 'success' && needs.collect-and-analyze.outputs.publishable == 'true' && env.WORKLIFE_V6_ENABLED == 'true'
         env:
           INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
         run: |
