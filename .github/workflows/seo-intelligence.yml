@@ -1,4 +1,4 @@
-name: WorkLife V8.0 RC3 Autonomous Publishing and Intelligence
+name: WorkLife V8.2 Strict Content Quality and Autonomous Publishing
 
 on:
   workflow_dispatch:
@@ -48,11 +48,11 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Extract V8.0 release
+      - name: Extract V8.2 release
         run: |
           set -euo pipefail
-          test -s WorkLife-V8.0-Autonomous-Publishing-RC3.zip
-          unzip -oq WorkLife-V8.0-Autonomous-Publishing-RC3.zip -d .
+          test -s WorkLife-V8.2-Strict-AdSense.zip
+          unzip -oq WorkLife-V8.2-Strict-AdSense.zip -d .
 
       - name: Automatic infrastructure capacity preflight
         id: capacity
@@ -246,7 +246,7 @@ jobs:
           SEO_INGEST_SECRET: ${{ secrets.SEO_INGEST_SECRET }}
         run: |
           set -euo pipefail
-          unzip -oq WorkLife-V8.0-Autonomous-Publishing-RC3.zip -d .
+          unzip -oq WorkLife-V8.2-Strict-AdSense.zip -d .
           python3 v6_ci.py prepare
 
       - name: Full candidate build, vendor tests, static audit and dependency vulnerability check
@@ -301,3 +301,4 @@ jobs:
           fi
           python3 -c 'import json; from pathlib import Path; actions=json.loads(Path("/tmp/worklife-v6-validated-actions.json").read_text()); Path("/tmp/worklife-changed-urls.txt").write_text("\n".join(sorted({"https://worklife-tools.online"+a["target"] for a in actions}|{"https://worklife-tools.online/"}))+"\n")'
           SITE_URL=https://worklife-tools.online CHANGED_URLS_FILE=/tmp/worklife-changed-urls.txt node indexnow.mjs || echo "IndexNow notification deferred; scheduled crawl retries changed URLs"
+          
