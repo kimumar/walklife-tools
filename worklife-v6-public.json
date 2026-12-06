@@ -128,6 +128,24 @@
       "id": "ed87f585eab6d8cd8a35e8ad",
       "kind": "metadata",
       "target": "/utilities/exercise-duration/"
+    },
+    {
+      "date": "2026-12-06",
+      "id": "ba56a815a21550b6fbea138a",
+      "kind": "metadata",
+      "target": "/tools/four-week-pay/"
+    },
+    {
+      "date": "2026-12-06",
+      "id": "93b3bfe5233de7855fb21c5c",
+      "kind": "metadata",
+      "target": "/utilities/weighted-grade/"
+    },
+    {
+      "date": "2026-12-06",
+      "id": "7b1e69a5ae11d8ddd60a17bb",
+      "kind": "metadata",
+      "target": "/tools/price-change/"
     }
   ],
   "placements": {},

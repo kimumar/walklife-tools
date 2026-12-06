@@ -2,12 +2,18 @@
   "metadata": [
     "/tools/salary-to-hourly/",
     "/tools/multiple-jobs-pay/",
-    "/utilities/exercise-duration/"
+    "/utilities/exercise-duration/",
+    "/tools/four-week-pay/",
+    "/utilities/weighted-grade/",
+    "/tools/price-change/"
   ],
   "metadataDates": {
+    "/tools/four-week-pay/": "2026-12-06",
     "/tools/multiple-jobs-pay/": "2026-12-06",
+    "/tools/price-change/": "2026-12-06",
     "/tools/salary-to-hourly/": "2026-12-06",
-    "/utilities/exercise-duration/": "2026-12-06"
+    "/utilities/exercise-duration/": "2026-12-06",
+    "/utilities/weighted-grade/": "2026-12-06"
   },
   "retiredMetadata": [],
   "schema": 2,
