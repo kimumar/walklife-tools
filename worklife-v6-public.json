@@ -37,6 +37,15 @@
       ],
       "variant": "workspace-start"
     },
+    "/tools/credit-card-interest/": {
+      "links": [
+        "/tools/credit-card-minimum/",
+        "/tools/compound-interest/",
+        "/tools/mortgage-interest-only/",
+        "/tools/mortgage-pmi-estimate/"
+      ],
+      "variant": "related-workflow"
+    },
     "/tools/mortgage-interest-only/": {
       "links": [
         "/tools/compound-interest/",
@@ -55,12 +64,30 @@
       ],
       "variant": "related-workflow"
     },
+    "/tools/pro-rata-salary/": {
+      "links": [
+        "/tools/hourly-to-salary/",
+        "/tools/salary-inflation/",
+        "/tools/salary-sacrifice/",
+        "/tools/salary-to-hourly/"
+      ],
+      "variant": "related-workflow"
+    },
     "/tools/salary-to-hourly/": {
       "links": [
         "/tools/hourly-to-salary/",
         "/tools/hourly-monthly-pay/",
         "/tools/effective-hourly/",
         "/tools/hourly-pay/"
+      ],
+      "variant": "related-workflow"
+    },
+    "/utilities/uk-pension-contribution-2026/": {
+      "links": [
+        "/utilities/uk-national-insurance-2026/",
+        "/utilities/uk-student-loan-repayment-2026/",
+        "/utilities/uk-take-home-pay-2026/",
+        "/utilities/scotland-take-home-pay-2026/"
       ],
       "variant": "related-workflow"
     }
@@ -191,6 +218,24 @@
       "id": "45e1df9a18836db9a42fbc9f",
       "kind": "product_design",
       "target": "/tools/mortgage-interest-only/"
+    },
+    {
+      "date": "2026-12-07",
+      "id": "e536369ce766d56bed3d33ac",
+      "kind": "product_design",
+      "target": "/tools/pro-rata-salary/"
+    },
+    {
+      "date": "2026-12-07",
+      "id": "e1f1d23b81bfe79a56605912",
+      "kind": "product_design",
+      "target": "/tools/credit-card-interest/"
+    },
+    {
+      "date": "2026-12-07",
+      "id": "730286d11eb824232d9bd9c8",
+      "kind": "product_design",
+      "target": "/utilities/uk-pension-contribution-2026/"
     }
   ],
   "placements": {},
