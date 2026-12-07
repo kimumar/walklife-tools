@@ -36,6 +36,33 @@
         "#studio-app"
       ],
       "variant": "workspace-start"
+    },
+    "/tools/mortgage-interest-only/": {
+      "links": [
+        "/tools/compound-interest/",
+        "/tools/credit-card-interest/",
+        "/tools/mortgage-affordability/",
+        "/tools/mortgage-amortization/"
+      ],
+      "variant": "related-workflow"
+    },
+    "/tools/multiple-jobs-pay/": {
+      "links": [
+        "/tools/back-pay/",
+        "/tools/biweekly-pay/",
+        "/tools/calendar-month-pay/",
+        "/tools/daily-pay/"
+      ],
+      "variant": "related-workflow"
+    },
+    "/tools/salary-to-hourly/": {
+      "links": [
+        "/tools/hourly-to-salary/",
+        "/tools/hourly-monthly-pay/",
+        "/tools/effective-hourly/",
+        "/tools/hourly-pay/"
+      ],
+      "variant": "related-workflow"
     }
   },
   "history": [
@@ -146,6 +173,24 @@
       "id": "7b1e69a5ae11d8ddd60a17bb",
       "kind": "metadata",
       "target": "/tools/price-change/"
+    },
+    {
+      "date": "2026-12-07",
+      "id": "28b355dbc0de87369eabd030",
+      "kind": "product_design",
+      "target": "/tools/multiple-jobs-pay/"
+    },
+    {
+      "date": "2026-12-07",
+      "id": "10dab4b07277a7436bad3015",
+      "kind": "product_design",
+      "target": "/tools/salary-to-hourly/"
+    },
+    {
+      "date": "2026-12-07",
+      "id": "45e1df9a18836db9a42fbc9f",
+      "kind": "product_design",
+      "target": "/tools/mortgage-interest-only/"
     }
   ],
   "placements": {},
