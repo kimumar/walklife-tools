@@ -46,6 +46,15 @@
       ],
       "variant": "related-workflow"
     },
+    "/tools/four-week-pay/": {
+      "links": [
+        "/tools/multiple-jobs-pay/",
+        "/tools/piece-rate/",
+        "/tools/back-pay/",
+        "/tools/biweekly-pay/"
+      ],
+      "variant": "related-workflow"
+    },
     "/tools/mortgage-interest-only/": {
       "links": [
         "/tools/compound-interest/",
@@ -79,6 +88,15 @@
         "/tools/hourly-monthly-pay/",
         "/tools/effective-hourly/",
         "/tools/hourly-pay/"
+      ],
+      "variant": "related-workflow"
+    },
+    "/utilities/exercise-duration/": {
+      "links": [
+        "/utilities/bmr-calculator/",
+        "/utilities/bmi-calculator/",
+        "/utilities/running-pace/",
+        "/utilities/steps-to-miles/"
       ],
       "variant": "related-workflow"
     },
@@ -236,6 +254,24 @@
       "id": "730286d11eb824232d9bd9c8",
       "kind": "product_design",
       "target": "/utilities/uk-pension-contribution-2026/"
+    },
+    {
+      "date": "2026-12-28",
+      "id": "638285b8dfaf2150d6027a06",
+      "kind": "metadata",
+      "target": "/tools/commission/"
+    },
+    {
+      "date": "2026-12-28",
+      "id": "53bb41b79031b80495ff9e4a",
+      "kind": "product_design",
+      "target": "/tools/four-week-pay/"
+    },
+    {
+      "date": "2026-12-28",
+      "id": "71821740706b1f378186ebf5",
+      "kind": "product_design",
+      "target": "/utilities/exercise-duration/"
     }
   ],
   "placements": {},

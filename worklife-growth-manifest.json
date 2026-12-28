@@ -5,9 +5,11 @@
     "/utilities/exercise-duration/",
     "/tools/four-week-pay/",
     "/utilities/weighted-grade/",
-    "/tools/price-change/"
+    "/tools/price-change/",
+    "/tools/commission/"
   ],
   "metadataDates": {
+    "/tools/commission/": "2026-12-28",
     "/tools/four-week-pay/": "2026-12-06",
     "/tools/multiple-jobs-pay/": "2026-12-06",
     "/tools/price-change/": "2026-12-06",
