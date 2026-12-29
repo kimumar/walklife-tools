@@ -37,6 +37,15 @@
       ],
       "variant": "workspace-start"
     },
+    "/tools/biweekly-pay/": {
+      "links": [
+        "/tools/multiple-jobs-pay/",
+        "/tools/piece-rate/",
+        "/tools/back-pay/",
+        "/tools/calendar-month-pay/"
+      ],
+      "variant": "related-workflow"
+    },
     "/tools/credit-card-interest/": {
       "links": [
         "/tools/credit-card-minimum/",
@@ -55,6 +64,15 @@
       ],
       "variant": "related-workflow"
     },
+    "/tools/mortgage-equity/": {
+      "links": [
+        "/tools/mortgage-affordability/",
+        "/tools/mortgage-amortization/",
+        "/tools/mortgage-biweekly/",
+        "/tools/mortgage-down-payment/"
+      ],
+      "variant": "related-workflow"
+    },
     "/tools/mortgage-interest-only/": {
       "links": [
         "/tools/compound-interest/",
@@ -70,6 +88,15 @@
         "/tools/biweekly-pay/",
         "/tools/calendar-month-pay/",
         "/tools/daily-pay/"
+      ],
+      "variant": "related-workflow"
+    },
+    "/tools/piece-rate/": {
+      "links": [
+        "/tools/multiple-jobs-pay/",
+        "/tools/back-pay/",
+        "/tools/biweekly-pay/",
+        "/tools/calendar-month-pay/"
       ],
       "variant": "related-workflow"
     },
@@ -272,6 +299,24 @@
       "id": "71821740706b1f378186ebf5",
       "kind": "product_design",
       "target": "/utilities/exercise-duration/"
+    },
+    {
+      "date": "2026-12-29",
+      "id": "e2247330663e406469cfc5d3",
+      "kind": "product_design",
+      "target": "/tools/biweekly-pay/"
+    },
+    {
+      "date": "2026-12-29",
+      "id": "897a42013b3f8ab88c74621d",
+      "kind": "product_design",
+      "target": "/tools/piece-rate/"
+    },
+    {
+      "date": "2026-12-29",
+      "id": "b6d68701e923692b29f82873",
+      "kind": "product_design",
+      "target": "/tools/mortgage-equity/"
     }
   ],
   "placements": {},
