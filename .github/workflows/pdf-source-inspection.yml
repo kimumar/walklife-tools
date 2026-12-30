@@ -1,0 +1,25 @@
+name: PDF feature source inspection
+on:
+  push:
+    branches:
+      - feature/pdf-form-filling-recon
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect latest source archive
+        run: |
+          set -euo pipefail
+          unzip -q WorkLife-V8.2-Strict-AdSense.zip -d /tmp/worklife
+          echo '--- FILE INVENTORY ---'
+          find /tmp/worklife -maxdepth 4 -type f | sort | head -250
+          echo '--- PROJECT MANIFESTS ---'
+          find /tmp/worklife -maxdepth 5 -type f \( -name package.json -o -name vite.config.* -o -name README.md -o -name wrangler.toml -o -name _routes.json \) -print
+          while IFS= read -r f; do echo "### $f"; sed -n '1,220p' "$f"; done < <(find /tmp/worklife -maxdepth 5 -type f \( -name package.json -o -name vite.config.* -o -name README.md -o -name wrangler.toml -o -name _routes.json \))
+          cd /tmp/worklife
+          zip -qr "$GITHUB_WORKSPACE/worklife-v82-source.zip" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: worklife-v82-source
+          path: worklife-v82-source.zip
