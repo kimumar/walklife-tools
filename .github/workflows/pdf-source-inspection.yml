@@ -1,0 +1,30 @@
+name: Extract WorkLife V8.2 source
+on:
+  push:
+    branches:
+      - feature/pdf-form-filling-recon
+    paths:
+      - '.github/workflows/pdf-source-inspection.yml'
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract source archive
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/worklife
+          unzip -oq WorkLife-V8.2-Strict-AdSense.zip -d /tmp/worklife
+          echo '--- SOURCE FILES ---'
+          find /tmp/worklife -maxdepth 5 -type f | sort | head -400
+          echo '--- MANIFESTS ---'
+          find /tmp/worklife -maxdepth 5 -type f \( -name package.json -o -name vite.config.* -o -name README.md -o -name wrangler.toml -o -name _routes.json \) -print
+          echo '--- FILE COUNT ---'
+          find /tmp/worklife -type f | wc -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: worklife-v82-extracted-source
+          path: /tmp/worklife/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
