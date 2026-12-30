@@ -1,0 +1,55 @@
+name: Build and validate PDF form-filling release
+on:
+  push:
+    branches:
+      - feature/pdf-form-filling-recon
+    paths:
+      - 'pdf-update/**'
+      - '.github/workflows/pdf-feature-build.yml'
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Extract current production release source
+        run: |
+          set -euo pipefail
+          unzip -oq WorkLife-V8.2-Strict-AdSense.zip -d .
+      - name: Apply PDF feature
+        run: node pdf-update/apply-pdf-enhancements.mjs
+      - name: Full regression build and vendor checks
+        run: node walklife-build.mjs
+      - name: Install browser test runtime
+        run: |
+          python -m pip install --disable-pip-version-check playwright
+          python -m playwright install --with-deps chromium
+      - name: Mobile and PDF browser smoke tests
+        run: python v8-mobile-smoke.py
+      - name: Package updated release
+        run: |
+          set -euo pipefail
+          zip -qr "$RUNNER_TEMP/WorkLife-V8.2-PDF-Form-Filling.zip" . -x './.git/*' './dist/*' './node_modules/*' './WorkLife-V8.2-Strict-AdSense.zip' './WorkLife-V8.2-PDF-Form-Filling.zip'
+          cp "$RUNNER_TEMP/WorkLife-V8.2-PDF-Form-Filling.zip" WorkLife-V8.2-Strict-AdSense.zip
+          sha256sum WorkLife-V8.2-Strict-AdSense.zip
+      - name: Commit validated release archive to feature branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add WorkLife-V8.2-Strict-AdSense.zip
+          git commit -m "Build validated PDF form-filling release"
+          git push
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WorkLife-V8.2-PDF-Form-Filling
+          path: WorkLife-V8.2-Strict-AdSense.zip
+          if-no-files-found: error
+          retention-days: 30
