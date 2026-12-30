@@ -55,12 +55,30 @@
       ],
       "variant": "related-workflow"
     },
+    "/tools/cups-to-ml/": {
+      "links": [
+        "/tools/celsius-to-fahrenheit/",
+        "/tools/cm-to-inches/",
+        "/tools/fahrenheit-to-celsius/",
+        "/tools/inches-to-cm/"
+      ],
+      "variant": "related-workflow"
+    },
     "/tools/four-week-pay/": {
       "links": [
         "/tools/multiple-jobs-pay/",
         "/tools/piece-rate/",
         "/tools/back-pay/",
         "/tools/biweekly-pay/"
+      ],
+      "variant": "related-workflow"
+    },
+    "/tools/gross-profit/": {
+      "links": [
+        "/tools/net-profit/",
+        "/tools/operating-margin/",
+        "/tools/profit-margin/",
+        "/tools/selling-price-margin/"
       ],
       "variant": "related-workflow"
     },
@@ -124,6 +142,15 @@
         "/utilities/bmi-calculator/",
         "/utilities/running-pace/",
         "/utilities/steps-to-miles/"
+      ],
+      "variant": "related-workflow"
+    },
+    "/utilities/steps-to-miles/": {
+      "links": [
+        "/utilities/bmr-calculator/",
+        "/utilities/bmi-calculator/",
+        "/utilities/exercise-duration/",
+        "/utilities/running-pace/"
       ],
       "variant": "related-workflow"
     },
@@ -317,6 +344,24 @@
       "id": "b6d68701e923692b29f82873",
       "kind": "product_design",
       "target": "/tools/mortgage-equity/"
+    },
+    {
+      "date": "2026-12-30",
+      "id": "35f7111b9d4cedd00bf72611",
+      "kind": "product_design",
+      "target": "/tools/cups-to-ml/"
+    },
+    {
+      "date": "2026-12-30",
+      "id": "50b21ef542f4f07f1d0e9028",
+      "kind": "product_design",
+      "target": "/tools/gross-profit/"
+    },
+    {
+      "date": "2026-12-30",
+      "id": "dff937626b6aed7fd7d451ba",
+      "kind": "product_design",
+      "target": "/utilities/steps-to-miles/"
     }
   ],
   "placements": {},
