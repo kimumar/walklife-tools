@@ -6,6 +6,9 @@ on:
     paths:
       - 'pdf-update/**'
       - '.github/workflows/pdf-feature-build.yml'
+concurrency:
+  group: worklife-pdf-feature-release
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
@@ -44,6 +47,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin feature/pdf-form-filling-recon
+          git reset --mixed origin/feature/pdf-form-filling-recon
           git add WorkLife-V8.2-Strict-AdSense.zip
           git commit -m "Build validated PDF form-filling release"
           git push
