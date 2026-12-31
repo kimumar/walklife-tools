@@ -82,7 +82,25 @@
       ],
       "variant": "related-workflow"
     },
+    "/tools/hourly-monthly-pay/": {
+      "links": [
+        "/tools/bonus-after-tax/",
+        "/tools/effective-hourly/",
+        "/tools/hourly-pay/",
+        "/tools/hourly-to-salary/"
+      ],
+      "variant": "related-workflow"
+    },
     "/tools/mortgage-equity/": {
+      "links": [
+        "/tools/mortgage-affordability/",
+        "/tools/mortgage-amortization/",
+        "/tools/mortgage-biweekly/",
+        "/tools/mortgage-down-payment/"
+      ],
+      "variant": "related-workflow"
+    },
+    "/tools/mortgage-extra-payments/": {
       "links": [
         "/tools/mortgage-affordability/",
         "/tools/mortgage-amortization/",
@@ -97,6 +115,15 @@
         "/tools/credit-card-interest/",
         "/tools/mortgage-affordability/",
         "/tools/mortgage-amortization/"
+      ],
+      "variant": "related-workflow"
+    },
+    "/tools/mortgage-pmi-estimate/": {
+      "links": [
+        "/tools/mortgage-total-payment/",
+        "/tools/credit-card-interest/",
+        "/tools/credit-card-minimum/",
+        "/tools/mortgage-affordability/"
       ],
       "variant": "related-workflow"
     },
@@ -362,6 +389,24 @@
       "id": "dff937626b6aed7fd7d451ba",
       "kind": "product_design",
       "target": "/utilities/steps-to-miles/"
+    },
+    {
+      "date": "2026-12-31",
+      "id": "1da9bf53d9c1ea8624522e50",
+      "kind": "product_design",
+      "target": "/tools/mortgage-extra-payments/"
+    },
+    {
+      "date": "2026-12-31",
+      "id": "691aac9ba11fe87dee742992",
+      "kind": "product_design",
+      "target": "/tools/mortgage-pmi-estimate/"
+    },
+    {
+      "date": "2026-12-31",
+      "id": "e778f9073c0e9db262243f24",
+      "kind": "product_design",
+      "target": "/tools/hourly-monthly-pay/"
     }
   ],
   "placements": {},
