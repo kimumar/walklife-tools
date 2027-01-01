@@ -73,6 +73,14 @@
       ],
       "variant": "related-workflow"
     },
+    "/tools/grocery-budget/": {
+      "links": [
+        "/tools/pet-budget/",
+        "/tools/renovation-budget/",
+        "/tools/wedding-budget/"
+      ],
+      "variant": "related-workflow"
+    },
     "/tools/gross-profit/": {
       "links": [
         "/tools/net-profit/",
@@ -82,7 +90,25 @@
       ],
       "variant": "related-workflow"
     },
+    "/tools/hourly-monthly-pay/": {
+      "links": [
+        "/tools/bonus-after-tax/",
+        "/tools/effective-hourly/",
+        "/tools/hourly-pay/",
+        "/tools/hourly-to-salary/"
+      ],
+      "variant": "related-workflow"
+    },
     "/tools/mortgage-equity/": {
+      "links": [
+        "/tools/mortgage-affordability/",
+        "/tools/mortgage-amortization/",
+        "/tools/mortgage-biweekly/",
+        "/tools/mortgage-down-payment/"
+      ],
+      "variant": "related-workflow"
+    },
+    "/tools/mortgage-extra-payments/": {
       "links": [
         "/tools/mortgage-affordability/",
         "/tools/mortgage-amortization/",
@@ -362,6 +388,24 @@
       "id": "dff937626b6aed7fd7d451ba",
       "kind": "product_design",
       "target": "/utilities/steps-to-miles/"
+    },
+    {
+      "date": "2027-01-01",
+      "id": "1da9bf53d9c1ea8624522e50",
+      "kind": "product_design",
+      "target": "/tools/mortgage-extra-payments/"
+    },
+    {
+      "date": "2027-01-01",
+      "id": "e778f9073c0e9db262243f24",
+      "kind": "product_design",
+      "target": "/tools/hourly-monthly-pay/"
+    },
+    {
+      "date": "2027-01-01",
+      "id": "b9723af46a43128d9122dab2",
+      "kind": "product_design",
+      "target": "/tools/grocery-budget/"
     }
   ],
   "placements": {},
